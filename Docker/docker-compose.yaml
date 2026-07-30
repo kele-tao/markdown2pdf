@@ -1,15 +1,32 @@
-version: "3.3"
+version: "3.8"
 
 services:
-  web-converter:
-    build: .
-    container_name: web-converter
-    ports:
-      - "8000:5000"
-    volumes:
-      - ./output:/app/output
+  md2pdf:
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
+    image: md2pdf:latest
+    container_name: md2pdf
     restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # 任务输出持久化
+      - md2pdf-output:/app/output
+    environment:
+      - PYTHONIOENCODING=UTF-8
+      - PYTHONUNBUFFERED=1
     deploy:
       resources:
         limits:
-          memory: 60G
+          # WeasyPrint 单 worker 峰值 ~500MB
+          memory: 4G
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  md2pdf-output:

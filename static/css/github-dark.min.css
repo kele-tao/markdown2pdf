@@ -1,0 +1,10 @@
+/* 占位 - 暗色代码高亮 */
+.hljs { color: #c9d1d9; background: #0d1117; }
+.hljs-comment, .hljs-quote { color: #8b949e; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag { color: #ff7b72; }
+.hljs-string { color: #a5d6ff; }
+.hljs-number, .hljs-literal { color: #79c0ff; }
+.hljs-built_in, .hljs-class .hljs-title { color: #d2a8ff; }
+.hljs-title, .hljs-section { color: #79c0ff; font-weight: bold; }
+.hljs-attr, .hljs-attribute { color: #79c0ff; }
+.hljs-symbol, .hljs-bullet { color: #ffa657; }

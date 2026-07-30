@@ -1,0 +1,24 @@
+# md2pdf - 运行时依赖
+# Python 3.10+ required
+
+# Web 框架
+Flask>=3.0
+
+# Markdown / Word 转换
+pypandoc>=1.11
+
+# HTML → PDF 渲染
+WeasyPrint>=60.0
+
+# PDF 处理（页数统计 / 合并）
+pypdf>=4.0
+
+# CSV 报告
+pandas>=2.0
+
+# 实时进度（可选，不影响功能）
+flask-sock>=0.7
+simple-websocket>=1.0
+
+# 图片压缩（可选，缺则降级为原图）
+Pillow>=10.0

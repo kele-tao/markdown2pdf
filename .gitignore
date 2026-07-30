@@ -185,3 +185,24 @@ output/
 
 # Docker
 docker-compose.override.yml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dev
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Test artifacts
+.pytest_cache/
+*.pyc
+__pycache__/
