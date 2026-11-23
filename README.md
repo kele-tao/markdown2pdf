@@ -21,7 +21,7 @@ md2pdf 3.0 把这些当作可验收的质量判据，用**无头 Chromium 打印
 
 | 能力 | 说明 |
 |------|------|
-| **公式矢量渲染** | 离线 KaTeX（内嵌 @TICKstatic/vendor/katex@TICK），PDF 提取文本不残留 @TICK$@TICK / @TICK\frac@TICK，公式区不跨页截断 |
+| **公式矢量渲染** | 离线 KaTeX（内嵌 `static/vendor/katex`），PDF 提取文本不残留 `$` / `\frac`，公式区不跨页截断 |
 | **代码高亮** | Pygments 12 套主题（浅色 6 / 深色 6），可选行号、长行换行 |
 | **表格** | 宽表自适应不溢出，跨页自动重复表头 |
 | **分页控制** | 标题不孤立页尾、图片/代码块不被切断、H1 分页可选 |
@@ -30,8 +30,8 @@ md2pdf 3.0 把这些当作可验收的质量判据，用**无头 Chromium 打印
 | **Word 转换** | LibreOffice 无头转换，保留标题/表格/图片/页眉页脚；缺失时 mammoth 降级并明确提示 |
 | **5 套排版模板** | 学术论文 / 商务报告 / 技术文档 / 简洁通用 / 经典默认，支持自定义模板落盘 |
 | **商业能力** | 并发队列 + 取消、任务持久化与历史页、ZIP/单文件/合并下载、水印、自动目录、结果汇总表 |
-| **集成** | REST API + API Key + 每日额度 + 统一错误码 @TICKcode/message/suggestion@TICK + 同步转换接口 |
-| **白标** | @TICKconfig/brand.json@TICK 单一配置文件（产品名/LOGO/主题色/版权/上限） |
+| **集成** | REST API + API Key + 每日额度 + 统一错误码 `code/message/suggestion` + 同步转换接口 |
+| **白标** | `config/brand.json` 单一配置文件（产品名/LOGO/主题色/版权/上限） |
 
 ### 快速开始
 
@@ -55,7 +55,7 @@ python app.py                              # http://127.0.0.1:5000
 
 可选组件：
 
-- **LibreOffice** —— Word → PDF 需要（Windows 装官方安装包；Linux @TICKapt install libreoffice-writer@TICK）。
+- **LibreOffice** —— Word → PDF 需要（Windows 装官方安装包；Linux `apt install libreoffice-writer`）。
   未安装时 Word 模式会降级为 mammoth（丢失页眉页脚）并明确提示。
 - **WeasyPrint 系统库** —— 仅在 Chromium 不可用时作为降级引擎使用。
 
@@ -66,32 +66,32 @@ python app.py                              # http://127.0.0.1:5000
 3. 选择排版模板 → 调整字体/页眉页脚/目录/水印 → 右侧实时预览
 4. 开始转换 → 查看结果汇总表 → 下载 ZIP / 单文件 / 合并 PDF / 汇总 CSV
 
-历史任务页（@TICK/history@TICK）支持查看、重跑、删除与批量下载；服务重启后任务与结果仍在。
+历史任务页（`/history`）支持查看、重跑、删除与批量下载；服务重启后任务与结果仍在。
 
 ### 配置
 
 | 位置 | 内容 |
 |------|------|
-| @TICKconfig/brand.json@TICK | 白标：产品名、LOGO、主题色、版权、API Key、上限 |
-| @TICKuser_templates/*.json@TICK | 自定义排版模板 |
+| `config/brand.json` | 白标：产品名、LOGO、主题色、版权、API Key、上限 |
+| `user_templates/*.json` | 自定义排版模板 |
 | 环境变量 | 见下表 |
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| @TICKMD2PDF_PORT@TICK | 5000 | 服务端口 |
-| @TICKMD2PDF_MAX_UPLOAD_MB@TICK | 100 | 单次上传上限 |
-| @TICKMD2PDF_MAX_CONCURRENT@TICK | 3 | 并发转换数，超出排队 |
-| @TICKMD2PDF_MAX_QUEUE@TICK | 100 | 队列上限 |
-| @TICKMD2PDF_CONVERSION_TIMEOUT@TICK | 180 | 单文件转换硬超时（秒） |
-| @TICKMD2PDF_TASK_TTL_SECONDS@TICK | 604800 | 任务保留时长（7 天） |
-| @TICKMD2PDF_RENDER_ENGINE@TICK | auto | @TICKauto@TICK / @TICKchromium@TICK / @TICKweasyprint@TICK |
-| @TICKMD2PDF_MAX_TOTAL_UNCOMPRESS_MB@TICK | 1024 | ZIP 解压后总大小上限 |
-| @TICKMD2PDF_MAX_ZIP_ENTRIES@TICK | 5000 | ZIP 条目数上限 |
-| @TICKMD2PDF_SOFFICE@TICK | 空 | 手动指定 LibreOffice 可执行文件 |
+| `MD2PDF_PORT` | 5000 | 服务端口 |
+| `MD2PDF_MAX_UPLOAD_MB` | 100 | 单次上传上限 |
+| `MD2PDF_MAX_CONCURRENT` | 3 | 并发转换数，超出排队 |
+| `MD2PDF_MAX_QUEUE` | 100 | 队列上限 |
+| `MD2PDF_CONVERSION_TIMEOUT` | 180 | 单文件转换硬超时（秒） |
+| `MD2PDF_TASK_TTL_SECONDS` | 604800 | 任务保留时长（7 天） |
+| `MD2PDF_RENDER_ENGINE` | auto | `auto` / `chromium` / `weasyprint` |
+| `MD2PDF_MAX_TOTAL_UNCOMPRESS_MB` | 1024 | ZIP 解压后总大小上限 |
+| `MD2PDF_MAX_ZIP_ENTRIES` | 5000 | ZIP 条目数上限 |
+| `MD2PDF_SOFFICE` | 空 | 手动指定 LibreOffice 可执行文件 |
 
 ### API
 
-契约文档见仓库内 @TICKai-docs/API_Contract/01_REST_API契约.md@TICK，健康检查 @TICK/api/v1/ping@TICK。
+契约文档见仓库内 `ai-docs/API_Contract/01_REST_API契约.md`，健康检查 `/api/v1/ping`。
 
 ```bash
 curl -H "X-API-Key: md2pdf-dev-key" http://127.0.0.1:5000/api/v1/tasks
@@ -115,7 +115,7 @@ python -m pytest -q
 1. **Word 保真依赖 LibreOffice**：未安装时降级 mammoth，页眉页脚与复杂版式会丢失（UI 会提示）。
 2. **公式渲染依赖 Chromium**：仅当 Chromium 不可用才降级 WeasyPrint，此时公式不渲染
    （结果里会标注实际引擎，不会静默产出源码）。
-3. **自动目录页码**基于「目录块独占一页」的重渲染偏移计算；若未来目录与正文同页需改用 @TICKtarget-counter@TICK。
+3. **自动目录页码**基于「目录块独占一页」的重渲染偏移计算；若未来目录与正文同页需改用 `target-counter`。
 4. 不支持 PDF 编辑、OCR、扫描件识别、在线支付与多租户隔离（本期范围外）。
 5. 单机文件系统存储任务与模板，未接入对象存储 / 数据库（便于私有化迁移）。
 
@@ -147,8 +147,8 @@ LibreOffice is required for Word → PDF (graceful fallback to mammoth otherwise
 
 ### Configuration & API
 
-White-label everything in @TICKconfig/brand.json@TICK; runtime limits via @TICKMD2PDF_*@TICK environment
-variables. REST API lives under @TICK/api/v1@TICK with stable @TICKcode/message/suggestion@TICK error payloads.
+White-label everything in `config/brand.json`; runtime limits via `MD2PDF_*` environment
+variables. REST API lives under `/api/v1` with stable `code/message/suggestion` error payloads.
 
 ### Known limitations
 
