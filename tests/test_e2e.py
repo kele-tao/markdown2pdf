@@ -34,7 +34,6 @@ def _stub_convert_file(path, fmt, outputfile, **kw):
 
 make_stub('pypandoc', convert_text=_stub_convert_text, convert_file=_stub_convert_file, get_pandoc_version=lambda: '3.1')
 make_stub('weasyprint', CSS=lambda string='': None, HTML=_HTML)
-make_stub('pypdf', PdfReader=lambda f: type('R', (), {'pages': [1, 2, 3]})())
 
 class _DF:
     def __init__(self, rows): self.rows = rows

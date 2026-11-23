@@ -27,9 +27,19 @@ def _configure_logging():
 
 
 def _wants_json() -> bool:
+    """判断应返回 JSON 还是 HTML 错误页。
+
+    规则：API 路径、非 GET 请求（前端 AJAX）一律 JSON；
+    只有浏览器直接导航（Accept 明确要 HTML 且不要 JSON）才渲染 HTML 错误页。
+    """
     if request.path.startswith('/api/'):
         return True
-    return request.accept_mimetypes.best == 'application/json'
+    if request.method != 'GET':
+        return True
+    best = request.accept_mimetypes.best
+    if best is None:  # 无 Accept 头（curl / 测试）
+        return True
+    return not (request.accept_mimetypes.accept_html and not request.accept_mimetypes.accept_json)
 
 
 def _error_payload(code: str, message: str, suggestion: str, status: int):

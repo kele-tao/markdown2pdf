@@ -1,24 +1,32 @@
-# md2pdf - 运行时依赖
+# md2pdf 3.0 —— 运行时依赖
 # Python 3.10+ required
 
 # Web 框架
 Flask>=3.0
-
-# Markdown / Word 转换
-pypandoc>=1.11
-
-# HTML → PDF 渲染
-WeasyPrint>=60.0
-
-# PDF 处理（页数统计 / 合并）
-pypdf>=4.0
-
-# CSV 报告
-pandas>=2.0
-
-# 实时进度（可选，不影响功能）
 flask-sock>=0.7
 simple-websocket>=1.0
 
+# Markdown 解析与插件（纯 Python，无外部二进制依赖）
+markdown-it-py>=3.0
+mdit-py-plugins>=0.4
+linkify-it-py>=2.0
+
+# 代码高亮
+Pygments>=2.16
+
+# HTML → PDF 主引擎：无头 Chromium（执行 JavaScript，支持 KaTeX 公式）
+playwright>=1.40
+
+# HTML → PDF 降级引擎（不执行 JavaScript，仅在没有 Chromium 时使用）
+WeasyPrint>=60.0
+
+# PDF 处理（页数统计 / 合并 / 书签）
+pypdf>=4.0
+
+# Word 转换降级链路（无 LibreOffice 时用）
+mammoth>=1.6
+
 # 图片压缩（可选，缺则降级为原图）
 Pillow>=10.0
+
+# Windows 下 WeasyPrint 依赖 GTK 运行库；缺失时可忽略（会自动降级）

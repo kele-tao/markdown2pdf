@@ -1,84 +1,47 @@
-# Changelog
+# CHANGELOG
 
-All notable changes to md2pdf are documented in this file.
+## [3.0.0] — 2026-11
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+### 破坏性变更
 
-## [2.0.0] - 2026-07-30
+- **渲染引擎切换**：Markdown → PDF 由 WeasyPrint 改为 **无头 Chromium（Playwright）**，
+  WeasyPrint 降级为备用引擎。原因：WeasyPrint 不执行 JavaScript，无法渲染公式。
+- **Word 转换链路切换**：pandoc + XeLaTeX → **LibreOffice 无头转换**（缺失时 mammoth 降级）。
+- **API**：新增 @TICK/api/v1@TICK 命名空间与 API Key 鉴权；统一错误响应补齐 @TICKok/message@TICK
+  字段（@TICKerror@TICK 字段保留，旧前端不受影响）。
+- **任务队列**：@TICK/start_conversion@TICK 改为异步入队，新增 @TICK/cancel/<task_id>@TICK。
 
-### 🎉 Complete Rewrite
+### 新增
 
-This is a ground-up rewrite from the v13 monolithic `app.py` (900 lines in one file) to a clean, modular, production-ready v2.0.
+- 质量基线：公式矢量渲染（离线 KaTeX）、代码高亮 12 套主题（浅 6 / 深 6）、
+  行号与长行换行、宽表自适应与跨页表头重复、H1 分页开关、页眉页脚 + 页码、
+  中文字体回退、5 套排版模板。
+- 商业能力：并发上限 + 排队、任务取消、任务持久化与历史页（查看/重跑/删除/批量下载）、
+  ZIP / 单文件 / 合并 PDF 下载、水印、自动目录（带页码）、结果汇总 CSV、
+  REST API + API Key + 每日额度、同步转换接口、白标配置 @TICKconfig/brand.json@TICK。
+- 前端：全新设计系统（中性灰阶 + 单一强调色、明暗主题、三档响应式）、
+  模板卡片选择、预览骨架屏、队列进度、结果汇总表、历史任务页、
+  统一 toast / 模态框 / 错误码文案、键盘可达与 @TICK:focus-visible@TICK。
+- 测试：新增 @TICKtests/test_quality.py@TICK（真实 PDF 文本断言）与 @TICKtests/test_commercial.py@TICK
+  （队列/取消/持久化/安全/API/白标），全量 90 个用例。
 
-### Added
+### 变更
 
-- **Modular backend**: split into 11 Python modules (`md2pdf/` package)
-- **WebSocket real-time progress** (`/ws/<task_id>`) with automatic polling fallback
-- **Built-in PDF.js viewer** (`/preview_inline/`) — works on any browser including mobile and locked-down corporate machines
-- **Header / footer + page number** (CSS `@page` rules)
-- **Math support** (MathJax injection, pending actual rendering)
-- **Image size limits** for output PDF control
-- **Image compression** via optional Pillow integration
-- **Merge multiple files into a single PDF** option
-- **Append files to existing task** (`/append_files/<task_id>`)
-- **CSV summary report** standalone download
-- **4 preset themes**: default / academic / modern / elegant
-- **Style persistence** via `localStorage`
-- **Recover completed tasks from disk** on service restart
-- **PWA manifest** (installable as desktop app)
-- **Light / dark theme** with system preference detection
-- **Friendly error system**: every error has a code + message + actionable suggestion
-- **Result dashboard** with success/failed counts and per-file actions
-- **Real-time progress** with WebSocket and progress bar + live log
-- **Toast notifications** for status changes
-- **Keyboard shortcuts**: `Ctrl+Enter` to convert, `Ctrl+R` to reset
-- **Confirmation dialogs** for destructive actions
-- **Page-leave protection** during conversion
-- **Built-in sample files** (`/sample/basic.md`, `/sample/advanced.md`)
-- **Healthcheck endpoint** for orchestration (`/healthz` returns version)
-- **Comprehensive test suite**: 36 unit + integration + E2E tests
-- **Multi-stage production Dockerfile**
-- **GitHub-friendly project structure** (`tests/`, `requirements.txt`, `requirements-dev.txt`)
+- 错误码体系重构：稳定错误码 + 中文 @TICKsuggestion@TICK，新增 @TICKengine_unavailable@TICK、
+  @TICKlibreoffice_missing@TICK、@TICKqueue_full@TICK、@TICKzip_bomb@TICK、@TICKtask_cancelled@TICK、
+  @TICKtoo_many_files@TICK 等。
+- 安全加固：ZIP 条目数上限、扩展名白名单、上传目录隔离、转换硬超时。
+- 配置集中化：所有限制走环境变量，白标走单一 JSON 文件。
+- 文档：重写 README，新增后端架构 / 前端设计规范 / API 契约 / 差距清单。
 
-### Changed
+### 移除
 
-- **Templates**: single `templates/index.html` replaces inline 300+ lines of HTML
-- **Frontend**: split into 3 focused JS modules (`i18n.js`, `options.js`, `app.js`) + 1 CSS file
-- **Brand**: unified indigo-to-purple gradient color scheme
-- **Log container**: capped at 500 lines (was unbounded)
-- **ZIP output**: explicit UTF-8 filenames (no more Windows GBK gibberish)
-- **Word conversion**: cross-platform font selection (was hardcoded `Microsoft YaHei`)
-- **Upload filtering**: skips non-target file types in folder uploads
-- **All error responses**: JSON instead of HTML
+- Pandoc @TICK--highlight-style@TICK 代码高亮链路（改用 Pygments，主题可控且深浅分明）。
+- Mozilla PDF.js CDN 预览（离线要求，改为浏览器原生 PDF 渲染 + 本地 iframe 页面）。
+- XeLaTeX 依赖（Docker 镜像体积显著下降）。
 
-### Security
+### 迁移说明
 
-- **ZIP-bomb protection**: rejects archives with >10× uncompressed ratio or >1 GB total
-- **Path traversal protection**: all user-supplied paths validated
-- **Stronger input validation**: `mode` and `upload_type` whitelisted
-- **Max upload size enforced**: 413 with friendly JSON
-
-### Fixed
-
-- Service no longer crashes when WeasyPrint system libraries are missing
-- Empty uploads return actionable error
-- Invalid ZIP returns descriptive error (not bare exception)
-- Tasks directory disappearing is detected gracefully
-- Concurrent task creation is thread-safe
-- Memory leak: completed tasks no longer hold all logs forever
-
-### Migration from v13
-
-v13 was a single-file `app.py`. v2.0 is a Python package. To migrate:
-
-- `python app.py` still works (entry point preserved)
-- API endpoints and behavior are backward-compatible
-- Output format unchanged: still ZIP of PDFs + CSV
-- User data: existing `output/<task_id>/` directories are auto-recovered
-
----
-
-## [1.3.0] - Earlier
-
-Single-file Flask application (legacy). See git history.
+- 旧任务目录（无 @TICKtask.json@TICK）仍可通过结果 ZIP 被识别并恢复到历史列表。
+- 旧样式字段 @TICKenable_mathjax@TICK 保留兼容（等价于 @TICKenable_math@TICK）；
+  @TICKcode_theme@TICK 若为旧 pandoc 主题名，会自动回退到默认 GitHub 主题。

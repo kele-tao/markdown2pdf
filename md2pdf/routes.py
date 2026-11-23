@@ -389,7 +389,7 @@ def api_history():
     items = []
     for t in tasks.all_tasks():
         item = {
-            'id': t.get('id') or t.get('task_id') or '',
+            'id': t.get('id') or _find_id(t),
             'mode': t.get('mode'),
             'state': t.get('state'),
             'progress': t.get('progress'),

@@ -15,7 +15,12 @@
   "max_queue_size": 100,
   "conversion_timeout": 180,
   "api_keys": [
-    {"key": "md2pdf-dev-key", "name": "默认开发密钥", "quota_per_day": 1000, "enabled": true}
+    {
+      "key": "md2pdf-dev-key",
+      "name": "默认开发密钥",
+      "quota_per_day": 1000,
+      "enabled": true
+    }
   ],
   "features": {
     "word_mode": true,

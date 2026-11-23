@@ -3,8 +3,6 @@ import logging
 import os
 from typing import Optional
 
-from pypdf import PdfReader, PdfWriter
-
 from .config import DEFAULT_STYLE
 from .engine import (
     EngineUnavailable, engine_status, get_printer, pick_engine, render_html_to_pdf,
@@ -121,6 +119,7 @@ def _norm_text(text: str) -> str:
 
 def _page_texts(pdf_path: str) -> list:
     try:
+        from pypdf import PdfReader
         with open(pdf_path, 'rb') as f:
             return [(page.extract_text() or '') for page in PdfReader(f).pages]
     except Exception as e:  # pragma: no cover
@@ -164,8 +163,13 @@ def render_word_to_pdf(word_path: str, out_path: str,
 
 def merge_pdfs_with_outline(pdf_paths, out_path: str, bookmarks=None) -> int:
     """合并 PDF 并写入书签（合并结果自带目录）。"""
+    from pypdf import PdfReader
+    try:
+        from pypdf import PdfWriter
+    except ImportError:  # pragma: no cover
+        PdfWriter = None
     os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
-    writer = PdfWriter()
+    writer = PdfWriter() if PdfWriter is not None else None
     start_page = 0
     for idx, path in enumerate(pdf_paths):
         if not os.path.isfile(path):
@@ -173,22 +177,31 @@ def merge_pdfs_with_outline(pdf_paths, out_path: str, bookmarks=None) -> int:
         try:
             with open(path, 'rb') as f:
                 reader = PdfReader(f)
-                writer.append(reader)
+                if writer is not None:
+                    writer.append(reader)
                 label = ''
                 if bookmarks and idx < len(bookmarks):
                     label = bookmarks[idx]
                 label = label or os.path.splitext(os.path.basename(path))[0]
-                writer.add_outline_item(label, start_page)
+                if writer is not None:
+                    writer.add_outline_item(label, start_page)
                 start_page += len(reader.pages)
         except Exception as e:  # pragma: no cover - 坏 PDF
             log.warning('合并时跳过 %s: %s', path, e)
     with open(out_path, 'wb') as f:
-        writer.write(f)
+        if writer is not None:
+            writer.write(f)
+        else:  # pragma: no cover
+            for path in pdf_paths:
+                if os.path.isfile(path):
+                    with open(path, 'rb') as src:
+                        f.write(src.read())
     return _count_pages(out_path)
 
 
 def _count_pages(path: str) -> int:
     try:
+        from pypdf import PdfReader
         with open(path, 'rb') as f:
             return len(PdfReader(f).pages)
     except Exception:

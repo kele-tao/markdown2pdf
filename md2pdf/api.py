@@ -64,7 +64,7 @@ def list_tasks():
     for t in tasks.all_tasks():
         tdir = t.get('task_dir') or ''
         items.append({
-            'id': os.path.basename(tdir) if tdir else t.get('id', ''),
+            'id': t.get('id') or (os.path.basename(tdir) if tdir else ''),
             'mode': t.get('mode'),
             'state': t.get('state'),
             'progress': t.get('progress', 0),

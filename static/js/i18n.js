@@ -39,6 +39,7 @@ window.I18N = {
     preview_btn: '应用样式并预览', preview_title: '预览',
     preview_placeholder: '上传文件后，这里显示实际排版效果',
     preview_loading: '正在生成预览…',
+    preview_unsupported: '当前环境无法内嵌预览 PDF，请点击右上角按钮在新窗口打开。',
 
     convert_btn: '开始转换', cancel_btn: '取消任务', reset_btn: '重新开始',
     retry_btn: '重跑本次任务', kbd_convert: '开始转换',
@@ -139,6 +140,7 @@ window.I18N = {
     preview_btn: 'Apply & preview', preview_title: 'Preview',
     preview_placeholder: 'Upload a file to see the real layout here',
     preview_loading: 'Generating preview…',
+    preview_unsupported: 'Inline PDF preview is unavailable here; open it in a new window instead.',
 
     convert_btn: 'Start conversion', cancel_btn: 'Cancel task', reset_btn: 'Start over',
     retry_btn: 'Re-run this task', kbd_convert: 'convert',

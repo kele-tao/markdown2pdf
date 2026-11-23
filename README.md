@@ -1,328 +1,183 @@
-# md2pdf
+# md2pdf 3.0
 
-> **Convert Markdown / Word to beautifully typeset PDF.**
-> 批量把 Markdown 和 Word 转成排版精美的 PDF，支持自定义样式、实时预览、离线运行。
+> **把 Markdown / Word 变成专业排版的 PDF。**
+> 公式矢量渲染、代码高亮、宽表格不溢出、目录页码水印一次到位。批量上传，**完全离线**，可私有化部署与白标。
 
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![Engine](https://img.shields.io/badge/engine-Chromium%20%2B%20LibreOffice-informational.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-blue.svg)
-![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
 [English](#english) | [中文](#中文)
 
 ---
 
-## English
-
-### ✨ Features
-
-- **Two conversion modes**: Markdown → PDF (via pandoc + WeasyPrint) and Word → PDF (via pandoc + XeLaTeX)
-- **Batch processing**: upload a ZIP archive or an entire folder
-- **Live preview**: see your PDF before committing to a full conversion
-- **Rich style customization**:
-  - Font family, size, page margin, line height, text alignment
-  - Text/heading/link colors
-  - 8 code highlight themes
-  - 4 preset themes (default / academic / modern / elegant)
-  - **Header / footer text + page number** (CSS `@page` rules)
-  - **MathJax support** for inline math (`$E=mc^2$`) and display math (`$$...$$`)
-  - **Image size limits** to control output PDF size
-  - **Merge multiple files into a single PDF**
-- **Error-friendly UX**: every error has a code, a plain message, and an actionable suggestion
-- **Real-time progress** via WebSocket (falls back to polling if `flask-sock` is not installed)
-- **Built-in PDF.js viewer** so the preview works on any browser (including mobile and locked-down corporate machines)
-- **Service survives restart**: completed tasks on disk are recovered into memory on boot
-- **Chinese-friendly ZIPs**: results use UTF-8 filenames (no more `涓枃鏂囦欢` gibberish)
-- **PWA installable**: install it as a desktop app
-- **Light / dark theme** with system preference detection
-- **Bilingual UI** (中文 / English), auto-detected from browser
-- **Task auto-cleanup**: 24h TTL, sweep on boot
-- **Resource guards**:
-  - ZIP-bomb protection (uncompressed ratio + total size limits)
-  - Path traversal protection
-  - Conversion timeout (3 min per task)
-
-### 📦 Quick Start
-
-#### Option A: Docker (recommended)
-
-```bash
-cd Docker
-docker-compose up --build
-```
-
-Then open <http://localhost:8000>
-
-#### Option B: Local Python
-
-**System requirements**
-
-- Python 3.10+
-- [pandoc](https://pandoc.org/installing.html) 2.x or newer
-- (For Word → PDF) XeLaTeX: install `texlive-xetex` and `texlive-lang-chinese`
-- (For WeasyPrint) System libraries: see [WeasyPrint installation](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation)
-
-**Install**
-
-```bash
-git clone https://github.com/<your-username>/md2pdf.git
-cd md2pdf
-pip install -r requirements.txt
-python app.py
-```
-
-Then open <http://127.0.0.1:5000>
-
-### 🎯 Usage
-
-1. Open the web UI
-2. **Choose mode**: Markdown → PDF or Word → PDF
-3. **Upload files**:
-   - Either a single ZIP archive (recommended for many files)
-   - Or a folder of `.md` / `.markdown` / `.docx` / `.doc` files
-4. **Customize style** (Markdown mode only):
-   - Pick a preset theme, or tweak individual options
-   - See changes live in the preview pane
-   - Click 👁 on any completed file to preview with the embedded PDF.js viewer
-5. **Click "Start Conversion"**
-6. **Download** the result ZIP or individual PDF files
-
-### 🏗 Architecture
-
-```
-markdown2pdf/
-├── app.py                     # Entry point: `python app.py`
-├── md2pdf/                    # Backend package
-│   ├── __init__.py
-│   ├── app_factory.py         #   Flask app factory + global error handlers
-│   ├── config.py              #   Centralized config & limits
-│   ├── routes.py              #   HTTP routes
-│   ├── ws.py                  #   WebSocket progress (optional)
-│   ├── tasks.py               #   Task state store + TTL cleanup
-│   ├── renderer.py            #   Markdown→HTML→PDF, Word→PDF
-│   ├── worker.py              #   Background conversion thread + timeout
-│   ├── fonts.py               #   System font detection
-│   ├── errors.py              #   AppError + error code classification
-│   └── utils.py               #   File / ZIP / path / image utilities
-├── templates/
-│   └── index.html             # SPA-style single page
-├── static/
-│   ├── css/style.css          # Light/dark theme via CSS variables
-│   ├── js/
-│   │   ├── app.js             #   Main client logic
-│   │   ├── i18n.js            #   Bilingual strings
-│   │   └── options.js         #   Dropdown options + style presets
-│   ├── icon.svg               # Brand icon
-│   └── manifest.json          # PWA manifest
-├── md2pdf/samples/            # Built-in example .md files
-├── tests/                     # Smoke + E2E tests
-│   ├── test_smoke.py          #   36 unit / integration tests
-│   └── test_e2e.py            #   End-to-end HTTP test
-├── Docker/
-│   ├── Dockerfile             # Multi-stage production build
-│   └── docker-compose.yaml
-├── requirements.txt           # Runtime deps
-├── requirements-dev.txt       # Dev deps (pytest)
-├── LICENSE                    # MIT
-├── CHANGELOG.md
-└── README.md
-```
-
-### 🔌 API Reference
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET    | `/`                                 | Render UI |
-| GET    | `/healthz`                          | Liveness probe (returns `{"status":"ok","version":"2.0.0"}`) |
-| GET    | `/sample/<name>`                    | Download a built-in sample `.md` |
-| POST   | `/prepare_upload`                   | Upload files (multipart, returns `task_id`) |
-| POST   | `/append_files/<task_id>`           | Append more files to an existing task |
-| POST   | `/preview`                          | Generate a preview PDF for a single file |
-| POST   | `/start_conversion`                 | Start full conversion (returns `task_id`) |
-| GET    | `/status/<task_id>`                 | Poll status (also returns accumulated logs) |
-| WS     | `/ws/<task_id>`                     | Real-time status push (falls back to polling) |
-| GET    | `/download/<task_id>`               | Download the whole result ZIP |
-| GET    | `/download/<task_id>/csv`           | Download the CSV summary report only |
-| GET    | `/download/<task_id>/file/<rel>`    | Download a single converted PDF |
-| GET    | `/preview_result/<task_id>/<rel>`   | Stream a single PDF for `<iframe>` |
-| GET    | `/preview_inline/<task_id>/<rel>`   | Embedded PDF.js viewer page (browser-agnostic) |
-
-All errors return JSON in the shape:
-
-```json
-{
-  "error": "Word 转换需要 XeLaTeX，但系统未找到。",
-  "code": "xelatex_missing",
-  "suggestion": "请安装 texlive-xetex 和 texlive-lang-chinese。"
-}
-```
-
-### 🧪 Development
-
-```bash
-pip install -r requirements-dev.txt
-
-# Run unit + integration tests
-python tests/test_smoke.py
-
-# Run end-to-end HTTP test
-python tests/test_e2e.py
-```
-
-### ⚠ Known Limitations
-
-- **MathJax in WeasyPrint**: WeasyPrint does not execute JavaScript, so the embedded MathJax won't actually render math expressions. For real math rendering, use Pandoc's LaTeX math output with XeLaTeX, or pre-render to SVG with `mathjax-node`. We're tracking this.
-- **Word conversion quality**: pandoc + XeLaTeX can lose complex Word features (macros, advanced tables, comments). For pixel-perfect Word conversion, consider a dedicated headless LibreOffice pipeline.
-- **Image compression**: requires optional `Pillow`. Without it, images are passed through unchanged.
-- **PWA offline mode**: the `manifest.json` is in place, but we don't ship a service worker yet — full offline requires adding one.
-
-### 🤝 Contributing
-
-PRs are welcome! Please:
-
-1. Fork & create a feature branch
-2. Add tests for new behavior
-3. Make sure `tests/test_smoke.py` and `tests/test_e2e.py` both pass
-4. Keep the codebase bilingual-friendly if you add user-facing strings
-
-### 📄 License
-
-[Apache 2.0](LICENSE)
-
----
-
 ## 中文
 
-### ✨ 功能特点
+### 它解决什么问题
 
-- **两种转换模式**：Markdown → PDF（pandoc + WeasyPrint）、Word → PDF（pandoc + XeLaTeX）
-- **批量处理**：上传 ZIP 压缩包或整个文件夹
-- **实时预览**：转换前先看效果
-- **丰富的样式定制**：
-  - 字体、字号、页边距、行距、对齐
-  - 正文/标题/链接颜色
-  - 8 套代码高亮主题
-  - 4 套预设主题（默认 / 学术论文 / 现代简洁 / 优雅书卷）
-  - **页眉 / 页脚文字 + 页码**（CSS `@page` 实现）
-  - **数学公式** 支持（行内 `$E=mc^2$`、行间 `$$...$$`）
-  - **图片尺寸限制**（控制输出 PDF 大小）
-  - **多文件合并为单个 PDF**
-- **错误友好提示**：每个错误都有 `code` + 错误信息 + 可操作建议
-- **实时进度**（WebSocket 优先，没装则回退轮询）
-- **内置 PDF.js 预览器**：在所有浏览器（含移动端、锁插件的公司电脑）都能用
-- **服务重启可恢复**：磁盘上的已完成任务启动时自动恢复
-- **中文友好的 ZIP**：结果用 UTF-8 文件名，Windows 工具解压不再乱码
-- **可安装为桌面应用**（PWA）
-- **明暗主题**（跟随系统）
-- **中英双语界面**（自动检测浏览器）
-- **任务自动清理**：24h TTL，启动时清扫
-- **资源防护**：
-  - 防 zip bomb（解压比 + 总大小限制）
-  - 防路径穿越
-  - 单任务转换超时（3 分钟）
+同类工具「能转但不好看」：公式变成源码、宽表溢出页面、跨页表格丢表头、页眉页码错位。
+md2pdf 3.0 把这些当作可验收的质量判据，用**无头 Chromium 打印**保证完整 CSS / 公式 / 字体支持：
 
-### 📦 快速开始
+| 能力 | 说明 |
+|------|------|
+| **公式矢量渲染** | 离线 KaTeX（内嵌 @TICKstatic/vendor/katex@TICK），PDF 提取文本不残留 @TICK$@TICK / @TICK\frac@TICK，公式区不跨页截断 |
+| **代码高亮** | Pygments 12 套主题（浅色 6 / 深色 6），可选行号、长行换行 |
+| **表格** | 宽表自适应不溢出，跨页自动重复表头 |
+| **分页控制** | 标题不孤立页尾、图片/代码块不被切断、H1 分页可选 |
+| **页眉页脚** | 文字 + 页码（当前/总页数），格式可配 |
+| **中文字体** | 系统 CJK 字体自动探测与回退，缺字不会变成方框 |
+| **Word 转换** | LibreOffice 无头转换，保留标题/表格/图片/页眉页脚；缺失时 mammoth 降级并明确提示 |
+| **5 套排版模板** | 学术论文 / 商务报告 / 技术文档 / 简洁通用 / 经典默认，支持自定义模板落盘 |
+| **商业能力** | 并发队列 + 取消、任务持久化与历史页、ZIP/单文件/合并下载、水印、自动目录、结果汇总表 |
+| **集成** | REST API + API Key + 每日额度 + 统一错误码 @TICKcode/message/suggestion@TICK + 同步转换接口 |
+| **白标** | @TICKconfig/brand.json@TICK 单一配置文件（产品名/LOGO/主题色/版权/上限） |
+
+### 快速开始
 
 #### 方式 A：Docker（推荐）
 
 ```bash
 cd Docker
-docker-compose up --build
+docker compose up --build -d
+# 打开 http://localhost:8000
 ```
 
-访问 <http://localhost:8000>
+镜像内置 Chromium（主渲染引擎）、LibreOffice（Word 转换）与 Noto CJK 字体，**不依赖外网 CDN**。
 
 #### 方式 B：本地 Python
 
-**系统要求**
-
-- Python 3.10+
-- [pandoc](https://pandoc.org/installing.html) 2.x 或更新
-- （Word → PDF 需要）XeLaTeX：安装 `texlive-xetex` 和 `texlive-lang-chinese`
-- （WeasyPrint 需要）系统库：参考 [WeasyPrint 安装文档](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation)
-
-**安装**
-
 ```bash
-git clone https://github.com/<your-username>/md2pdf.git
-cd md2pdf
-pip install -r requirements.txt
-python app.py
+python -m pip install -r requirements.txt
+python -m playwright install chromium      # 主渲染引擎
+python app.py                              # http://127.0.0.1:5000
 ```
 
-访问 <http://127.0.0.1:5000>
+可选组件：
 
-### 🎯 使用说明
+- **LibreOffice** —— Word → PDF 需要（Windows 装官方安装包；Linux @TICKapt install libreoffice-writer@TICK）。
+  未安装时 Word 模式会降级为 mammoth（丢失页眉页脚）并明确提示。
+- **WeasyPrint 系统库** —— 仅在 Chromium 不可用时作为降级引擎使用。
 
-1. 打开网页
-2. **选择模式**：Markdown → PDF 或 Word → PDF
-3. **上传文件**：
-   - 单个 ZIP 压缩包（推荐，文件多时）
-   - 或一个含 `.md` / `.markdown` / `.docx` / `.doc` 的文件夹
-4. **调整样式**（仅 Markdown 模式）：
-   - 选预设主题，或逐项调
-   - 在右侧预览区看实时效果
-   - 转换完成后点 👁 用内置 PDF.js 预览任意文件
-5. **点"开始转换"**
-6. **下载**整个 ZIP 或单个 PDF
+### 使用流程
 
-### 🔌 API 接口
+1. 选择模式：Markdown 或 Word
+2. 上传 ZIP 压缩包或整个文件夹（单包上限默认 100MB）
+3. 选择排版模板 → 调整字体/页眉页脚/目录/水印 → 右侧实时预览
+4. 开始转换 → 查看结果汇总表 → 下载 ZIP / 单文件 / 合并 PDF / 汇总 CSV
 
-| 方法 | 路径 | 说明 |
+历史任务页（@TICK/history@TICK）支持查看、重跑、删除与批量下载；服务重启后任务与结果仍在。
+
+### 配置
+
+| 位置 | 内容 |
+|------|------|
+| @TICKconfig/brand.json@TICK | 白标：产品名、LOGO、主题色、版权、API Key、上限 |
+| @TICKuser_templates/*.json@TICK | 自定义排版模板 |
+| 环境变量 | 见下表 |
+
+| 变量 | 默认 | 说明 |
 |------|------|------|
-| GET  | `/`                                 | 渲染 UI |
-| GET  | `/healthz`                          | 健康检查（返回 `{"status":"ok","version":"2.0.0"}`） |
-| GET  | `/sample/<name>`                    | 下载内置示例 `.md` |
-| POST | `/prepare_upload`                   | 上传文件（multipart，返回 `task_id`） |
-| POST | `/append_files/<task_id>`           | 向已有任务追加文件 |
-| POST | `/preview`                          | 为单个文件生成预览 PDF |
-| POST | `/start_conversion`                 | 开始转换（返回 `task_id`） |
-| GET  | `/status/<task_id>`                 | 轮询状态（含累积日志） |
-| WS   | `/ws/<task_id>`                     | 实时状态推送（回退轮询） |
-| GET  | `/download/<task_id>`               | 下载结果 ZIP |
-| GET  | `/download/<task_id>/csv`           | 仅下载 CSV 汇总报告 |
-| GET  | `/download/<task_id>/file/<rel>`    | 下载单个 PDF |
-| GET  | `/preview_result/<task_id>/<rel>`   | 流式返回单个 PDF（给 `<iframe>`） |
-| GET  | `/preview_inline/<task_id>/<rel>`   | PDF.js 内嵌预览页（兼容所有浏览器） |
+| @TICKMD2PDF_PORT@TICK | 5000 | 服务端口 |
+| @TICKMD2PDF_MAX_UPLOAD_MB@TICK | 100 | 单次上传上限 |
+| @TICKMD2PDF_MAX_CONCURRENT@TICK | 3 | 并发转换数，超出排队 |
+| @TICKMD2PDF_MAX_QUEUE@TICK | 100 | 队列上限 |
+| @TICKMD2PDF_CONVERSION_TIMEOUT@TICK | 180 | 单文件转换硬超时（秒） |
+| @TICKMD2PDF_TASK_TTL_SECONDS@TICK | 604800 | 任务保留时长（7 天） |
+| @TICKMD2PDF_RENDER_ENGINE@TICK | auto | @TICKauto@TICK / @TICKchromium@TICK / @TICKweasyprint@TICK |
+| @TICKMD2PDF_MAX_TOTAL_UNCOMPRESS_MB@TICK | 1024 | ZIP 解压后总大小上限 |
+| @TICKMD2PDF_MAX_ZIP_ENTRIES@TICK | 5000 | ZIP 条目数上限 |
+| @TICKMD2PDF_SOFFICE@TICK | 空 | 手动指定 LibreOffice 可执行文件 |
 
-所有错误返回统一 JSON：
+### API
 
-```json
-{
-  "error": "Word 转换需要 XeLaTeX，但系统未找到。",
-  "code": "xelatex_missing",
-  "suggestion": "请安装 texlive-xetex 和 texlive-lang-chinese。"
-}
-```
-
-### 🧪 开发
+契约文档见仓库内 @TICKai-docs/API_Contract/01_REST_API契约.md@TICK，健康检查 @TICK/api/v1/ping@TICK。
 
 ```bash
-pip install -r requirements-dev.txt
-
-# 跑单元 + 集成测试
-python tests/test_smoke.py
-
-# 跑端到端测试
-python tests/test_e2e.py
+curl -H "X-API-Key: md2pdf-dev-key" http://127.0.0.1:5000/api/v1/tasks
+curl -H "X-API-Key: md2pdf-dev-key" -F file=@report.md -F 'style={"theme":"report"}' \
+     http://127.0.0.1:5000/api/v1/convert/sync -o report.pdf
 ```
 
-### ⚠ 已知限制
+### 测试
 
-- **WeasyPrint 不支持 MathJax**：WeasyPrint 不执行 JavaScript，所以嵌入的 MathJax 不会真正渲染公式。要真正渲染数学公式：用 Pandoc 的 LaTeX 数学输出 + XeLaTeX，或用 `mathjax-node` 预渲染为 SVG。我们正在跟踪。
-- **Word 转换质量**：pandoc + XeLaTeX 可能丢失 Word 复杂功能（宏、高级表格、批注）。要像素级 Word → PDF 转换，建议用 headless LibreOffice。
-- **图片压缩**：需要可选的 `Pillow`。没装就原样输出。
-- **PWA 离线模式**：`manifest.json` 已就位，但还没加 service worker——完整离线需要再加一个。
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
-### 🤝 贡献
+测试真正产出 PDF 并做文本断言（公式无源码残留、宽表页数与尺寸、页眉页脚页码、目录页码、
+代码高亮多色、模板体系），另覆盖并发队列、取消、任务持久化、路径穿越、ZIP 炸弹、
+超大文件、API 鉴权与统一错误响应。
 
-欢迎 PR！请：
+### 已知限制
 
-1. Fork & 创建功能分支
-2. 为新行为加测试
-3. 确保 `tests/test_smoke.py` 和 `tests/test_e2e.py` 都通过
-4. 改用户可见字符串时保持中英双语
+1. **Word 保真依赖 LibreOffice**：未安装时降级 mammoth，页眉页脚与复杂版式会丢失（UI 会提示）。
+2. **公式渲染依赖 Chromium**：仅当 Chromium 不可用才降级 WeasyPrint，此时公式不渲染
+   （结果里会标注实际引擎，不会静默产出源码）。
+3. **自动目录页码**基于「目录块独占一页」的重渲染偏移计算；若未来目录与正文同页需改用 @TICKtarget-counter@TICK。
+4. 不支持 PDF 编辑、OCR、扫描件识别、在线支付与多租户隔离（本期范围外）。
+5. 单机文件系统存储任务与模板，未接入对象存储 / 数据库（便于私有化迁移）。
 
-### 📄 许可证
+---
 
-[Apache 2.0](LICENSE)
+## English
+
+### What it does
+
+Turns Markdown / Word into **professionally typeset PDF** using headless Chromium printing:
+vector math (offline KaTeX), syntax highlighting (12 themes), wide tables that never overflow
+with repeated headers across pages, configurable page breaks, header/footer with page numbers,
+CJK font fallback, 5 layout templates, batch queue with cancellation, persistent task history,
+watermark, auto TOC, ZIP/single/merged downloads, and a REST API with API keys.
+
+### Quick start
+
+```bash
+# Docker
+cd Docker && docker compose up --build -d     # http://localhost:8000
+
+# Local
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python app.py                                  # http://127.0.0.1:5000
+```
+
+LibreOffice is required for Word → PDF (graceful fallback to mammoth otherwise).
+
+### Configuration & API
+
+White-label everything in @TICKconfig/brand.json@TICK; runtime limits via @TICKMD2PDF_*@TICK environment
+variables. REST API lives under @TICK/api/v1@TICK with stable @TICKcode/message/suggestion@TICK error payloads.
+
+### Known limitations
+
+Word fidelity depends on LibreOffice; math rendering requires Chromium (transparent fallback to
+WeasyPrint reports the engine used). Auto-TOC page numbers assume the TOC occupies its own page.
+No PDF editing / OCR / multi-tenant billing in this release.
+
+---
+
+## 目录结构
+
+```
+app.py                 入口
+version.py             版本号
+config/brand.json      白标配置
+md2pdf/                后端（渲染 / 任务 / API / 路由）
+  engine.py            Chromium 主引擎 + WeasyPrint 降级
+  markdown_render.py   Markdown → HTML（公式 / 高亮 / 表格）
+  layout.py            CSS 与页眉页脚模板
+  themes.py            排版模板体系
+  jobs.py              并发队列与取消
+  tasks.py             任务状态与持久化
+  api.py               REST API
+templates/             页面模板（index / history / error / 404）
+static/                样式、脚本、离线 KaTeX
+tests/                 pytest（质量基线 / 商业化能力 / smoke / e2e）
+ai-docs/               需求、设计、API 契约、测试与缺陷（本地文档区）
+```
+
+## License
+
+Apache 2.0

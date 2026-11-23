@@ -1,4 +1,4 @@
-﻿"""完整 smoke + QA 测试：覆盖错误码、边界、并发、清理。"""
+"""完整 smoke + QA 测试：覆盖错误码、边界、并发、清理。"""
 import base64
 import io
 import os
@@ -31,11 +31,8 @@ make_stub('pypandoc',
           convert_file=lambda *a, **kw: None,
           get_pandoc_version=lambda: '3.1')
 make_stub('weasyprint', CSS=lambda string='': None, HTML=_HTML)
-# 不整个 stub pypdf，只 stub 必要部分，避免影响 merge_pdfs 等用真 pypdf 的测试
-class _FakePdfReader:
-    def __init__(self, f): self.pages = [1, 2]
-import pypdf as _real_pypdf  # 真实 pypdf
-_real_pypdf.PdfReader = _FakePdfReader  # 替换 PdfReader，其他不动
+# md2pdf 3.0 起渲染产物是真 PDF，这里不再全局替换 pypdf.PdfReader：
+# 桩会把「页数」变成常量 2，掩盖真实的渲染/合并问题（原覆盖意图由真 PDF 断言承接）。
 
 
 class _DF:
@@ -463,7 +460,11 @@ def test_start_conversion_nonexistent():
 
 
 def test_start_conversion_invalid_state():
-    """正在转换的任务不能再次启动。"""
+    """正在转换（QUEUED / RUNNING）的任务不能再次启动。
+
+    注意：md2pdf 3.0 允许从 SUCCESS 重跑，所以这里显式把状态置于 QUEUED 后断言，
+    保留原用例「转换中不可重复启动」的覆盖意图。
+    """
     app = app_factory.create_app()
     client = app.test_client()
     # 先 upload，再 start，再尝试第二次 start
@@ -484,10 +485,9 @@ def test_start_conversion_invalid_state():
         r1 = client.post('/start_conversion', json={'task_id': tid, 'style_options': {}})
         assert r1.status_code == 200
 
-        # 等待 worker 跑完（很快，因为是 stub）
-        time.sleep(0.5)
-
-        # 成功后第二次 start 应该被拒
+        # 排队 / 转换中的任务再次 start 必须被拒
+        from md2pdf import tasks as _t
+        _t.update(tid, state=_t.STATE_QUEUED)
         r2 = client.post('/start_conversion', json={'task_id': tid, 'style_options': {}})
         assert r2.status_code == 409
         assert r2.get_json().get('code') == 'task_invalid_state'
@@ -711,7 +711,7 @@ def test_append_files_route():
 
 
 def test_preview_inline_route():
-    """PDF.js 内嵌预览路由。"""
+    """内嵌预览路由：返回带 iframe 的 HTML，且**不依赖外网 CDN**（离线可用）。"""
     app = app_factory.create_app()
     client = app.test_client()
     tmp = tempfile.mkdtemp()
@@ -735,8 +735,12 @@ def test_preview_inline_route():
         if pdfs:
             r = client.get(f'/preview_inline/{tid}/{pdfs[0]}')
             assert r.status_code == 200
-            assert b'PDF.js' in r.data or b'pdf.js' in r.data
-            assert b'<iframe' in r.data
+            assert b'<iframe' in r.data, '内嵌预览必须使用 iframe 承载 PDF'
+            body = r.data.decode('utf-8')
+            # 离线可用：预览页不得引用任何外网资源（原先依赖 Mozilla PDF.js CDN）
+            for external in ('cdn.', 'mozilla.github.io', 'jsdelivr', 'http://', 'https://'):
+                assert external not in body, f'离线要求：预览页不得依赖外网资源 {external}'
+            assert '/preview_result/' in body
         from md2pdf import tasks as t
         shutil.rmtree(t.task_dir(tid), ignore_errors=True)
     finally:

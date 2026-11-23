@@ -137,6 +137,16 @@ def classify_exception(e: Exception) -> AppError:
     if 'pandoc' in msg_low and ('not found' in msg_low or 'no such' in msg_low or 'missing' in msg_low):
         return AppError(E_PANDOC_MISSING, '系统未安装 pandoc',
                         suggestion_for(E_PANDOC_MISSING), status=503)
+    if ('xelatex' in msg_low and ('not found' in msg_low or 'no such' in msg_low)):
+        return AppError(E_XELATEX_MISSING,
+                        'Word 转换需要 XeLaTeX，但系统未找到（新版本已改用 LibreOffice）。',
+                        '请安装 LibreOffice；若仍使用旧链路，请安装 texlive-xetex。', status=500)
+    if 'undefined control sequence' in msg_low or 'emergency stop' in msg_low:
+        return AppError(E_LATEX_ERROR, 'LaTeX 渲染错误',
+                        '文件中的 LaTeX 语法可能有误，请检查公式或特殊字符。', status=400)
+    if 'yaml' in msg_low and ('exception' in msg_low or 'parse' in msg_low):
+        return AppError(E_YAML_ERROR, 'Markdown 中的 YAML 元数据格式错误',
+                        '请检查文件开头的 --- 元数据块是否符合 YAML 语法。', status=400)
     if 'font' in msg_low and ('not found' in msg_low or 'missing' in msg_low):
         return AppError(E_FONT_MISSING, '所选字体在系统中不存在',
                         suggestion_for(E_FONT_MISSING), status=400)

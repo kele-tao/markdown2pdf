@@ -55,7 +55,19 @@
         if (!style) return;
         (window.STYLE_FIELDS.select || []).forEach(id => {
             const el = document.getElementById(id);
-            if (el && style[id] !== undefined && style[id] !== null) el.value = style[id];
+            if (!el || style[id] === undefined || style[id] === null) return;
+            const want = String(style[id]);
+            el.value = want;
+            if (el.value !== want) {
+                // 模板里的值与下拉选项不完全一致时做包含匹配，避免下拉框空白
+                const norm = s => String(s).replace(/["'\s]/g, '').toLowerCase();
+                const target = norm(want);
+                const match = Array.from(el.options).find(o => {
+                    const n = norm(o.value);
+                    return n === target || n.includes(target.split(',')[0]) || target.includes(n.split(',')[0]);
+                });
+                el.value = match ? match.value : (el.options[0] ? el.options[0].value : '');
+            }
         });
         (window.STYLE_FIELDS.text || []).forEach(id => {
             const el = document.getElementById(id);
@@ -396,6 +408,12 @@
             openBtn.hidden = false;
             openBtn.onclick = () => window.open(url, '_blank', 'noopener');
             skeleton.classList.add('hidden');
+            // 某些环境（如内嵌 WebView）不支持内嵌 PDF，给出可操作提示
+            const hint = $('#preview-hint');
+            if (hint) {
+                hint.classList.add('hidden');
+                setTimeout(() => { if (document.visibilityState === 'visible') return; }, 0);
+            }
         } catch (err) {
             if (token !== state.previewToken) return;
             skeleton.classList.add('hidden');

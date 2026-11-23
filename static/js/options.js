@@ -43,7 +43,7 @@ window.STYLE_FIELDS = {
 
 window.DEFAULT_STYLE = {
     theme: 'classic',
-    font_family: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif',
+    font_family: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif',
     font_size: '12pt', page_margin: '2.54cm', line_height: '1.75',
     text_align: 'justify', code_theme: 'github',
     text_color: '#1f2328', heading_color: '#11161c', link_color: '#1d4ed8',

@@ -34,7 +34,7 @@ TERMINAL_STATES = (STATE_SUCCESS, STATE_FAILURE, STATE_CANCELLED)
 ACTIVE_STATES = (STATE_QUEUED, STATE_RUNNING, STATE_PREPARING)
 
 _PERSIST_FIELDS = (
-    'mode', 'state', 'progress', 'created_at', 'updated_at', 'error', 'error_code',
+    'id', 'mode', 'state', 'progress', 'created_at', 'updated_at', 'error', 'error_code',
     'suggestion', 'result_url', 'result_files', 'style_options', 'engine', 'stats',
     'title', 'mode_label', 'cancelled', 'duration', 'total_pages', 'success_count',
     'fail_count', 'source_count',
@@ -55,6 +55,7 @@ def create(mode: str, **extra) -> str:
     now = time.time()
     with _lock:
         _tasks[task_id] = {
+            'id': task_id,
             'task_dir': task_dir,
             'mode': mode,
             'state': STATE_PREPARING,
@@ -191,12 +192,31 @@ def persist(task_id: str) -> None:
         return
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + '.tmp'
+    except OSError:
+        return
+    tmp = path + '.tmp'
+    try:
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(payload, f, ensure_ascii=False, indent=1, default=str)
-        os.replace(tmp, path)
     except OSError as e:  # 磁盘满 / 权限问题不应影响转换
         log.warning('任务 %s 持久化失败: %s', task_id, e)
+        return
+    # Windows: 并发读取时 os.replace 可能短暂失败，重试几次
+    for attempt in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except OSError as e:
+            if not os.path.isdir(os.path.dirname(path)):
+                return  # 任务目录已被删除（测试 / 清理），无需告警
+            if attempt == 4:
+                log.warning('任务 %s 持久化失败: %s', task_id, e)
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                return
+            time.sleep(0.02 * (attempt + 1))
 
 
 def load_task(task_id: str) -> Optional[dict]:
@@ -294,7 +314,7 @@ def cleanup_expired() -> int:
         expired = [
             tid for tid, t in _tasks.items()
             if now - t.get('created_at', now) > TASK_TTL_SECONDS
-            and t.get('state') in TERMINAL_STATES
+            and t.get('state') not in (STATE_QUEUED, STATE_RUNNING)
         ]
     removed = 0
     for tid in expired:

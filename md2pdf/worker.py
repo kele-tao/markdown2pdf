@@ -11,7 +11,6 @@ import re
 import time
 from typing import Optional
 
-from pypdf import PdfReader, PdfWriter
 
 from . import jobs, tasks
 from .config import (
@@ -29,6 +28,8 @@ log = logging.getLogger(__name__)
 # 各类底层错误 → 稳定错误码（优先于关键词匹配）
 ERROR_PATTERNS = [
     (re.compile(r'pandoc:.*not found|executable.*pandoc', re.I), 'pandoc_missing'),
+    (re.compile(r'xelatex.*not found|file .xelatex. not found', re.I), 'xelatex_missing'),
+    (re.compile(r'undefined control sequence|emergency stop|missing \$ inserted', re.I), 'latex_error'),
     (re.compile(r'could not find font|font .* not found', re.I), 'font_missing'),
     (re.compile(r'Yaml.*exception|yaml.*parse', re.I), 'yaml_error'),
     (re.compile(r'UnicodeDecodeError|encoding|decode', re.I), 'encoding_error'),
@@ -66,6 +67,7 @@ def _safe_to_url_path(rel: str) -> str:
 
 def _pdf_page_count(path: str) -> Optional[int]:
     try:
+        from pypdf import PdfReader
         with open(path, 'rb') as f:
             return len(PdfReader(f).pages)
     except Exception:
