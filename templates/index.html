@@ -1,391 +1,497 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="{{ (brand.lang if brand and brand.lang else 'zh') }}" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>md2pdf — 文档转换工作台</title>
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#3b82f6">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/github.min.css') }}" id="hljs-light">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/github-dark.min.css') }}" disabled id="hljs-dark">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ brand.product_name or 'md2pdf' }} · {{ brand.tagline or '文档 → 高质量 PDF' }}</title>
+<meta name="description" content="Markdown / Word 批量转 PDF：公式、代码高亮、宽表格、页眉页脚、目录、水印，离线可用。">
+<meta name="theme-color" content="{{ brand.theme_color or '#1d4ed8' }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-file-word" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/><path d="M8.5 12l1.2 5 1.3-3.4L12.3 17l1.2-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9L2.6 17a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 019.5 3.5a8.5 8.5 0 1011 11z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5l12 7.5-12 7.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 0114.6-5.9M20.5 12a8.5 8.5 0 01-14.6 5.9"/><path d="M18 2.5V7h-4.5M6 21.5V17h4.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17M9 6.5V4.2A1.2 1.2 0 0110.2 3h3.6A1.2 1.2 0 0115 4.2v2.3"/><path d="M5.5 6.5l1 13a1.5 1.5 0 001.5 1.4h8a1.5 1.5 0 001.5-1.4l1-13"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 108.5-8.5A8.4 8.4 0 005.4 6"/><path d="M3.5 3v3.6h3.6M12 7.5V12l3 1.8"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.6 1.6 0 00.3 1.8l.1.1a1.9 1.9 0 01-2.7 2.7l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5v.2a1.9 1.9 0 01-3.8 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a1.9 1.9 0 01-2.7-2.7l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3.4a1.9 1.9 0 010-3.8h.2a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a1.9 1.9 0 012.7-2.7l.1.1a1.6 1.6 0 001.8.3h.1a1.6 1.6 0 001-1.5V3.4a1.9 1.9 0 013.8 0v.2a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a1.9 1.9 0 012.7 2.7l-.1.1a1.6 1.6 0 00-.3 1.8v.1a1.6 1.6 0 001.5 1h.2a1.9 1.9 0 010 3.8h-.2a1.6 1.6 0 00-1.5 1z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l9 4.7-9 4.7-9-4.7z"/><path d="M3 12l9 4.7 9-4.7M3 16.5l9 4.7 9-4.7"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 20.5V5.5M19 18v3H6.5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7.5l-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+</svg>
+<!-- ============================ 顶栏 ============================ -->
+<header class="app-header">
+  <a class="brand" href="/" aria-label="{{ brand.product_name }}">
+    <span class="brand-logo" style="background:{{ brand.theme_color or '#1d4ed8' }}">{{ brand.logo_text or 'M' }}</span>
+    <span>
+      <span class="brand-name" data-i18n="brand_name">{{ brand.product_name or 'md2pdf' }}</span>
+      <span class="brand-sub" data-i18n="brand_sub">{{ brand.tagline or '文档 → 高质量 PDF' }}</span>
+    </span>
+  </a>
+  <nav class="header-nav">
+    <a href="/" class="active" data-i18n="nav_convert">转换</a>
+    <a href="/history" data-i18n="nav_history">历史任务</a>
+    <a href="/api/v1/ping" target="_blank" rel="noopener" data-i18n="nav_api">API</a>
+  </nav>
+  <div class="header-spacer"></div>
+  <div class="header-tools">
+    <button class="lang-btn" id="lang-toggle" title="切换语言 / Switch language" aria-label="切换语言">
+      <span id="lang-zh" class="on">中</span><span class="off">/</span><span id="lang-en" class="off">EN</span>
+    </button>
+    <button class="icon-btn theme-btn" id="theme-toggle" title="切换主题" aria-label="切换明暗主题">
+      <svg class="i-moon"><use href="#i-moon"/></svg>
+      <svg class="i-sun"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
 
-<!-- ========== 侧栏 ========== -->
-<aside class="sidebar">
-    <div class="brand">
-        <div class="logo">M</div>
-        <div class="brand-text">
-            <div class="brand-name">md2pdf</div>
-            <div class="brand-sub">v2.0 · 本地转换</div>
+<div class="app-body">
+  <!-- ============================ 步骤导轨 ============================ -->
+  <aside class="rail" aria-label="转换流程">
+    <div class="rail-section-label" data-i18n="rail_flow">转换流程</div>
+    <nav class="steps" id="steps">
+      <div class="step active" data-step="1">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title" data-i18n="step1_title">选择模式</div>
+          <div class="step-desc" data-i18n="step1_desc">Markdown 或 Word</div>
         </div>
-    </div>
-
-    <nav class="steps">
-        <div class="step active" data-step="1">
-            <div class="step-num">1</div>
-            <div class="step-label">
-                <div class="step-title" data-i18n="step1_title">选择模式</div>
-                <div class="step-desc" data-i18n="step1_desc">Markdown 或 Word</div>
-            </div>
+      </div>
+      <div class="step" data-step="2">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title" data-i18n="step2_title">上传文件</div>
+          <div class="step-desc" data-i18n="step2_desc">ZIP 或文件夹</div>
         </div>
-        <div class="step" data-step="2">
-            <div class="step-num">2</div>
-            <div class="step-label">
-                <div class="step-title" data-i18n="step2_title">上传文件</div>
-                <div class="step-desc" data-i18n="step2_desc">ZIP 或文件夹</div>
-            </div>
+      </div>
+      <div class="step" data-step="3">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title" data-i18n="step3_title">模板与预览</div>
+          <div class="step-desc" data-i18n="step3_desc">排版主题、页眉页脚</div>
         </div>
-        <div class="step" data-step="3">
-            <div class="step-num">3</div>
-            <div class="step-label">
-                <div class="step-title" data-i18n="step3_title">调整样式</div>
-                <div class="step-desc" data-i18n="step3_desc">字体、边距、配色</div>
-            </div>
+      </div>
+      <div class="step" data-step="4">
+        <div class="step-num">4</div>
+        <div>
+          <div class="step-title" data-i18n="step4_title">转换与下载</div>
+          <div class="step-desc" data-i18n="step4_desc">批量生成 PDF</div>
         </div>
-        <div class="step" data-step="4">
-            <div class="step-num">4</div>
-            <div class="step-label">
-                <div class="step-title" data-i18n="step4_title">开始转换</div>
-                <div class="step-desc" data-i18n="step4_desc">生成 PDF 并下载</div>
-            </div>
-        </div>
+      </div>
     </nav>
-
-    <div class="sidebar-footer">
-        <button class="lang-btn" id="lang-toggle" title="切换语言 / Switch language">
-            <span class="lang-current">中</span>
-            <span class="lang-sep">/</span>
-            <span class="lang-other">EN</span>
-        </button>
-        <button class="theme-btn" id="theme-toggle" title="切换主题">
-            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
+    <div class="rail-footer">
+      <div class="rail-section-label" style="margin-bottom:2px" data-i18n="rail_engine">运行环境</div>
+      <div class="engine-chip" title="{{ engines.chromium.hint }}">
+        <span class="dot {{ 'ok' if engines.chromium.available else 'err' }}"></span>
+        <span>PDF 渲染引擎</span>
+        <span style="margin-left:auto;color:var(--text-dim)">{{ 'Chromium' if engines.chromium.available else ('WeasyPrint' if engines.weasyprint.available else '不可用') }}</span>
+      </div>
+      <div class="engine-chip" title="{{ engines.libreoffice.hint }}">
+        <span class="dot {{ 'ok' if engines.libreoffice.available else 'warn' }}"></span>
+        <span>Word 转换</span>
+        <span style="margin-left:auto;color:var(--text-dim)">{{ 'LibreOffice' if engines.libreoffice.available else '未安装' }}</span>
+      </div>
+      <a class="engine-chip" href="/history" style="text-decoration:none">
+        <span class="dot ok"></span><span data-i18n="rail_history">历史任务</span>
+        <span style="margin-left:auto;color:var(--text-dim)">→</span>
+      </a>
     </div>
-</aside>
+  </aside>
 
-<!-- ========== 主区 ========== -->
-<main class="main">
-
-    <!-- 顶部 Hero：价值锚点 + 示例文件 -->
-    <header class="topbar hero">
-        <div class="hero-content">
-            <h1>
-                <span data-i18n="hero_title_1">把</span>
-                <span class="hero-accent" data-i18n="hero_title_2">Markdown / Word</span>
-                <span data-i18n="hero_title_3">转成排版精美的 PDF</span>
-            </h1>
-            <p class="subtitle" data-i18n="hero_subtitle">批量转换 · 自定义排版 · 离线可用 · 实时预览</p>
-            <div class="hero-cta">
-                <a href="/sample/basic.md" class="btn btn-ghost" download>
-                    <span>📄</span>
-                    <span data-i18n="hero_sample_basic">下载基础示例</span>
-                </a>
-                <a href="/sample/advanced.md" class="btn btn-ghost" download>
-                    <span>📚</span>
-                    <span data-i18n="hero_sample_advanced">下载高级示例</span>
-                </a>
-                <a href="https://github.com" target="_blank" class="link-quiet" data-i18n="help_link">使用文档 →</a>
-            </div>
+  <!-- ============================ 主区 ============================ -->
+  <main class="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div>
+        <h1>
+          <span data-i18n="hero_1">把 Markdown / Word 变成</span>
+          <em data-i18n="hero_2">专业排版的 PDF</em>
+        </h1>
+        <p data-i18n="hero_sub">公式矢量渲染、代码高亮、宽表格不溢出、目录页码水印一次到位。批量上传，离线可用。</p>
+        <div class="hero-points">
+          <span class="hero-point"><svg><use href="#i-check-circle"/></svg><span data-i18n="point_math">公式不残留源码</span></span>
+          <span class="hero-point"><svg><use href="#i-check-circle"/></svg><span data-i18n="point_table">跨页表头重复</span></span>
+          <span class="hero-point"><svg><use href="#i-check-circle"/></svg><span data-i18n="point_theme">5 套排版模板</span></span>
+          <span class="hero-point"><svg><use href="#i-check-circle"/></svg><span data-i18n="point_offline">完全离线</span></span>
         </div>
-        <div class="hero-badge">
-            <div class="badge-num" id="badge-tasks">0</div>
-            <div class="badge-label" data-i18n="badge_files">已转换文件</div>
+        <div class="hero-actions">
+          <a class="btn btn-secondary" href="/sample/advanced.md" download>
+            <svg><use href="#i-file-text"/></svg><span data-i18n="hero_sample">下载示例 Markdown</span>
+          </a>
+          <a class="btn btn-ghost" href="/sample/basic.md" download>
+            <svg><use href="#i-download"/></svg><span data-i18n="hero_sample_basic">基础示例</span>
+          </a>
         </div>
-    </header>
+      </div>
+      <div class="hero-preview" aria-hidden="true">
+        <div class="paper back"></div>
+        <div class="paper">
+          <div class="p-line t"></div>
+          <div class="p-line"></div>
+          <div class="p-line s"></div>
+          <div class="p-line xs"></div>
+          <div class="p-formula"></div>
+          <div class="p-line"></div>
+          <div class="p-line s"></div>
+          <div class="p-code"></div>
+          <div class="p-line w"></div>
+          <div class="p-line xs"></div>
+        </div>
+      </div>
+    </section>
 
-    <!-- 历史记录（折叠） -->
-    <details class="history-panel" id="history-panel">
-        <summary data-i18n="history_title">📜 最近任务（点击展开）</summary>
-        <div class="history-list" id="history-list"></div>
-    </details>
-
-    <!-- 步骤 1: 模式 -->
+    <!-- Step 1 模式 -->
     <section class="card" id="card-mode">
-        <div class="card-head">
-            <span class="card-step">1</span>
-            <h2 data-i18n="step1_title">选择转换模式</h2>
-        </div>
-        <div class="card-body">
-            <div class="mode-grid">
-                <label class="mode-card">
-                    <input type="radio" name="mode" value="markdown" checked>
-                    <div class="mode-inner">
-                        <div class="mode-icon">📝</div>
-                        <div class="mode-name" data-i18n="mode_md">Markdown → PDF</div>
-                        <div class="mode-desc" data-i18n="mode_md_desc">支持自定义字体、配色、代码高亮</div>
-                    </div>
-                </label>
-                <label class="mode-card">
-                    <input type="radio" name="mode" value="word">
-                    <div class="mode-inner">
-                        <div class="mode-icon">📄</div>
-                        <div class="mode-name" data-i18n="mode_word">Word → PDF</div>
-                        <div class="mode-desc" data-i18n="mode_word_desc">.docx / .doc，依赖系统 XeLaTeX</div>
-                    </div>
-                </label>
+      <div class="card-head">
+        <span class="card-step">1</span>
+        <h2 data-i18n="step1_title">选择模式</h2>
+        <span class="card-hint" data-i18n="step1_hint">转换引擎对用户透明</span>
+      </div>
+      <div class="card-body">
+        <div class="mode-grid">
+          <label class="mode-card">
+            <input type="radio" name="mode" value="markdown" checked>
+            <div class="mode-inner">
+              <span class="mode-icon"><svg><use href="#i-file-text"/></svg></span>
+              <span>
+                <span class="mode-name" data-i18n="mode_md">Markdown → PDF</span>
+                <span class="mode-desc" data-i18n="mode_md_desc">公式、代码高亮、宽表格、目录</span>
+              </span>
             </div>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="word">
+            <div class="mode-inner">
+              <span class="mode-icon"><svg><use href="#i-file-word"/></svg></span>
+              <span>
+                <span class="mode-name" data-i18n="mode_word">Word → PDF</span>
+                <span class="mode-desc" data-i18n="mode_word_desc">{{ '.docx / .doc，版式保真' if engines.libreoffice.available else '.docx / .doc（需安装 LibreOffice）' }}</span>
+              </span>
+            </div>
+          </label>
         </div>
+      </div>
     </section>
 
-    <!-- 步骤 2: 上传 -->
+    <!-- Step 2 上传 -->
     <section class="card" id="card-upload">
-        <div class="card-head">
-            <span class="card-step">2</span>
-            <h2 data-i18n="step2_title">上传文件</h2>
-            <span class="card-hint" data-i18n="upload_max_hint">最大 100MB</span>
+      <div class="card-head">
+        <span class="card-step">2</span>
+        <h2 data-i18n="step2_title">上传文件</h2>
+        <span class="card-hint">{{ max_upload_mb }} MB <span data-i18n="upload_max">上限 / 个压缩包</span></span>
+      </div>
+      <div class="card-body">
+        <div class="segmented" role="radiogroup" aria-label="上传方式">
+          <label><input type="radio" name="upload_type" value="zip" checked><span data-i18n="upload_zip">ZIP 压缩包</span></label>
+          <label><input type="radio" name="upload_type" value="folder"><span data-i18n="upload_folder">文件夹</span></label>
         </div>
-        <div class="card-body">
-            <div class="upload-type">
-                <label class="radio-pill">
-                    <input type="radio" name="upload_type" value="zip" checked>
-                    <span data-i18n="upload_zip">ZIP 压缩包</span>
-                </label>
-                <label class="radio-pill">
-                    <input type="radio" name="upload_type" value="folder">
-                    <span data-i18n="upload_folder">整个文件夹</span>
-                </label>
-            </div>
-
-            <div id="dropzone" class="dropzone">
-                <input type="file" id="file-input" hidden>
-                <div class="dropzone-content">
-                    <div class="dropzone-icon">⬆</div>
-                    <div class="dropzone-text" data-i18n="drop_hint">拖拽文件到这里，或点击选择</div>
-                    <div class="dropzone-hint" data-i18n="drop_subhint">支持 ZIP 压缩包或包含 .md/.docx 的文件夹</div>
-                </div>
-            </div>
-
-            <div id="upload-status" class="status hidden"></div>
-            <div id="upload-suggestion" class="suggestion hidden"></div>
-
-            <div class="upload-extra hidden" id="upload-extra">
-                <button class="btn btn-ghost btn-sm" id="append-btn">
-                    <span>➕</span>
-                    <span data-i18n="append_files">追加文件</span>
-                </button>
-                <input type="file" id="append-input" hidden>
-            </div>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="上传文件">
+          <input type="file" id="file-input" hidden>
+          <div class="dropzone-icon"><svg><use href="#i-upload"/></svg></div>
+          <div class="dropzone-text" data-i18n="drop_hint">拖拽文件到这里，或点击选择</div>
+          <div class="dropzone-hint" data-i18n="drop_subhint">支持 ZIP 压缩包，或包含 .md 的文件夹</div>
         </div>
+        <div id="upload-status" class="alert hidden"></div>
+        <div id="file-chips" class="file-chips"></div>
+        <div class="action-row" id="upload-extra" style="margin-top:12px" hidden>
+          <button class="btn btn-ghost btn-sm" id="append-btn" type="button">
+            <svg><use href="#i-plus"/></svg><span data-i18n="append_files">追加文件</span>
+          </button>
+          <input type="file" id="append-input" hidden>
+        </div>
+      </div>
     </section>
 
-    <!-- 步骤 3: 样式 + 内嵌预览 -->
+    <!-- Step 3 模板与预览 -->
     <section class="card" id="card-style">
-        <div class="card-head">
-            <span class="card-step">3</span>
-            <h2 data-i18n="step3_title">调整样式 & 预览</h2>
-            <span class="card-hint" id="style-disabled-hint" data-i18n="style_word_disabled" hidden>Word 模式不支持自定义样式</span>
+      <div class="card-head">
+        <span class="card-step">3</span>
+        <h2 data-i18n="step3_title">模板与预览</h2>
+        <span class="card-hint" id="style-hint"></span>
+      </div>
+      <div class="card-body">
+        <div class="section-title" data-i18n="template_title">排版模板</div>
+        <div class="template-grid" id="template-grid">
+          {% for t in themes %}
+          <button type="button" class="template-card{{ ' active' if loop.first }}" data-theme-id="{{ t.id }}">
+            <span class="template-thumb">
+              <span class="t-line h"></span>
+              <span class="t-line w85"></span>
+              <span class="t-line w70"></span>
+              <span class="t-accent"></span>
+              <span class="t-line w60"></span>
+            </span>
+            <div class="t-name">{{ t.label.zh }}</div>
+            <div class="t-desc">{{ t.description.zh }}</div>
+          </button>
+          {% endfor %}
         </div>
-        <div class="card-body">
-            <!-- 预设主题（一键应用） -->
-            <div class="preset-row" id="preset-row">
-                <span class="preset-label" data-i18n="preset_label">预设主题：</span>
-                <button class="preset-chip active" data-preset="default"></button>
-                <button class="preset-chip" data-preset="academic"></button>
-                <button class="preset-chip" data-preset="modern"></button>
-                <button class="preset-chip" data-preset="elegant"></button>
+
+        <div class="split">
+          <div>
+            <div class="section-title" data-i18n="style_title">排版细节</div>
+            <div class="style-grid">
+              <div class="field">
+                <label for="font_family" data-i18n="style_font_family">正文字体</label>
+                <select id="font_family" class="ctrl"></select>
+                <span class="hint" id="font-hint"></span>
+              </div>
+              <div class="field">
+                <label for="font_size" data-i18n="style_font_size">字号</label>
+                <select id="font_size" class="ctrl"></select>
+              </div>
+              <div class="field">
+                <label for="page_margin" data-i18n="style_page_margin">页边距</label>
+                <select id="page_margin" class="ctrl"></select>
+              </div>
+              <div class="field">
+                <label for="line_height" data-i18n="style_line_height">行距</label>
+                <select id="line_height" class="ctrl"></select>
+              </div>
+              <div class="field">
+                <label for="text_align" data-i18n="style_text_align">对齐方式</label>
+                <select id="text_align" class="ctrl"></select>
+              </div>
+              <div class="field">
+                <label for="code_theme" data-i18n="style_code_theme">代码主题</label>
+                <select id="code_theme" class="ctrl"></select>
+              </div>
+              <div class="field">
+                <label for="header_text" data-i18n="header_text_label">页眉文字</label>
+                <input type="text" id="header_text" class="ctrl" maxlength="100" placeholder="如：XX 大学 · 毕业论文">
+              </div>
+              <div class="field">
+                <label for="footer_text" data-i18n="footer_text_label">页脚文字</label>
+                <input type="text" id="footer_text" class="ctrl" maxlength="100" placeholder="留空则只显示页码">
+              </div>
             </div>
 
-            <!-- 预览文件选择 + 样式 + 内嵌预览 -->
-            <div class="style-with-preview">
-                <div class="style-pane">
-                    <div class="preview-file-row hidden" id="preview-file-row">
-                        <label for="preview-file-select" data-i18n="select_preview_file">选择预览文件</label>
-                        <select id="preview-file-select" class="ctrl"></select>
-                    </div>
-
-                    <div class="style-grid" id="style-grid">
-                        <div class="form-row">
-                            <label for="font_family" data-i18n="style_font_family">字体</label>
-                            <select id="font_family" class="ctrl"></select>
-                            <div class="form-hint" id="font-hint"></div>
-                        </div>
-                        <div class="form-row">
-                            <label for="font_size" data-i18n="style_font_size">正文字号</label>
-                            <select id="font_size" class="ctrl"></select>
-                        </div>
-                        <div class="form-row">
-                            <label for="page_margin" data-i18n="style_page_margin">页边距</label>
-                            <select id="page_margin" class="ctrl"></select>
-                        </div>
-                        <div class="form-row">
-                            <label for="text_align" data-i18n="style_text_align">文本对齐</label>
-                            <select id="text_align" class="ctrl"></select>
-                        </div>
-                        <div class="form-row">
-                            <label for="line_height" data-i18n="style_line_height">行间距</label>
-                            <select id="line_height" class="ctrl"></select>
-                        </div>
-                        <div class="form-row">
-                            <label for="code_theme" data-i18n="style_code_theme">代码高亮</label>
-                            <select id="code_theme" class="ctrl"></select>
-                        </div>
-                    </div>
-
-                    <!-- 高级选项折叠 -->
-                    <details class="advanced-options">
-                        <summary data-i18n="advanced_label">🎨 颜色（高级）</summary>
-                        <div class="color-row">
-                            <div>
-                                <label for="text_color" data-i18n="style_text_color">正文颜色</label>
-                                <input type="color" id="text_color" value="#333333">
-                            </div>
-                            <div>
-                                <label for="heading_color" data-i18n="style_heading_color">标题颜色</label>
-                                <input type="color" id="heading_color" value="#000000">
-                            </div>
-                            <div>
-                                <label for="link_color" data-i18n="style_link_color">链接颜色</label>
-                                <input type="color" id="link_color" value="#0d6efd">
-                            </div>
-                        </div>
-
-                        <div class="extra-options">
-                            <div class="form-row">
-                                <label for="header_text" data-i18n="header_text_label">页眉文字（每页顶部）</label>
-                                <input type="text" id="header_text" class="ctrl" placeholder="如：毕业论文 - XX 大学" maxlength="100">
-                            </div>
-                            <div class="form-row">
-                                <label for="footer_text" data-i18n="footer_text_label">页脚文字</label>
-                                <input type="text" id="footer_text" class="ctrl" placeholder="留空则只显示页码" maxlength="100">
-                            </div>
-                            <div class="form-row form-row-inline">
-                                <label>
-                                    <input type="checkbox" id="enable_mathjax" checked>
-                                    <span data-i18n="enable_math">启用数学公式 ($E=mc^2$)</span>
-                                </label>
-                            </div>
-                            <div class="form-row form-row-inline">
-                                <label>
-                                    <input type="checkbox" id="show_page_number" checked>
-                                    <span data-i18n="show_page_number">显示页码</span>
-                                </label>
-                            </div>
-                            <div class="form-row form-row-inline">
-                                <label>
-                                    <input type="checkbox" id="merge_into_single">
-                                    <span data-i18n="merge_pdfs">合并所有文件为单个 PDF</span>
-                                </label>
-                            </div>
-                        </div>
-                    </details>
+            <details class="advanced">
+              <summary data-i18n="advanced_label">更多选项（目录 / 水印 / 分页 / 颜色）</summary>
+              <div class="style-grid" style="margin:12px 0">
+                <div class="field">
+                  <label for="watermark_text" data-i18n="watermark_label">水印文字</label>
+                  <input type="text" id="watermark_text" class="ctrl" maxlength="40" placeholder="如：内部资料">
                 </div>
-
-                <div class="preview-pane" id="preview-pane">
-                    <div class="preview-loading hidden" id="preview-loading">
-                        <div class="spinner"></div>
-                        <span data-i18n="preview_loading">生成中…</span>
-                    </div>
-                    <iframe id="preview-frame" title="PDF Preview"></iframe>
-                    <div class="preview-placeholder" id="preview-placeholder">
-                        <div class="placeholder-icon">👁</div>
-                        <div class="placeholder-text" data-i18n="preview_placeholder">上传文件后此处显示预览</div>
-                    </div>
+                <div class="field">
+                  <label for="watermark_opacity" data-i18n="watermark_opacity">水印透明度</label>
+                  <input type="range" id="watermark_opacity" min="0.02" max="0.4" step="0.01" value="0.08" class="ctrl" style="padding:0">
                 </div>
+                <div class="field">
+                  <label for="watermark_angle" data-i18n="watermark_angle">水印角度</label>
+                  <input type="range" id="watermark_angle" min="-90" max="90" step="5" value="-30" class="ctrl" style="padding:0">
+                </div>
+                <div class="field">
+                  <label for="page_number_format" data-i18n="page_number_format">页码格式</label>
+                  <select id="page_number_format" class="ctrl">
+                    <option value="{page} / {total}">1 / 10</option>
+                    <option value="— {page} —">— 1 —</option>
+                    <option value="第 {page} 页 / 共 {total} 页">第 1 页 / 共 10 页</option>
+                    <option value="{page}">1</option>
+                  </select>
+                </div>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_toc">自动生成目录（带页码）</span>
+                <input type="checkbox" id="auto_toc"><label class="switch-track" for="auto_toc"></label>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_h1_break">每个一级标题另起新页</span>
+                <input type="checkbox" id="h1_page_break"><label class="switch-track" for="h1_page_break"></label>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_line_numbers">代码显示行号</span>
+                <input type="checkbox" id="code_line_numbers"><label class="switch-track" for="code_line_numbers"></label>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_wrap">代码长行自动换行</span>
+                <input type="checkbox" id="code_wrap" checked><label class="switch-track" for="code_wrap"></label>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_page_number">显示页码</span>
+                <input type="checkbox" id="show_page_number" checked><label class="switch-track" for="show_page_number"></label>
+              </div>
+              <div class="switch">
+                <span class="switch-label" data-i18n="opt_merge">所有文件合并为一个 PDF</span>
+                <input type="checkbox" id="merge_into_single"><label class="switch-track" for="merge_into_single"></label>
+              </div>
+              <div class="color-row" style="margin-top:14px">
+                <div class="color-field">
+                  <input type="color" id="text_color" value="#1f2328">
+                  <span><span class="switch-label" data-i18n="color_text">正文色</span><br><code id="text_color_code">#1f2328</code></span>
+                </div>
+                <div class="color-field">
+                  <input type="color" id="heading_color" value="#11161c">
+                  <span><span class="switch-label" data-i18n="color_heading">标题色</span><br><code id="heading_color_code">#11161c</code></span>
+                </div>
+                <div class="color-field">
+                  <input type="color" id="link_color" value="#1d4ed8">
+                  <span><span class="switch-label" data-i18n="color_link">强调色</span><br><code id="link_color_code">#1d4ed8</code></span>
+                </div>
+              </div>
+            </details>
+
+            <div class="action-row" style="margin-top:16px">
+              <button class="btn btn-secondary" id="preview-btn" type="button" disabled>
+                <svg><use href="#i-eye"/></svg><span data-i18n="preview_btn">应用样式并预览</span>
+              </button>
+              <span class="hint" id="preview-file-wrap" hidden style="flex:1;min-width:150px">
+                <select id="preview-file-select" class="ctrl"></select>
+              </span>
             </div>
+          </div>
+
+          <div class="preview-pane" id="preview-pane">
+            <div class="preview-toolbar">
+              <svg style="width:14px;height:14px"><use href="#i-file-text"/></svg>
+              <span id="preview-name" data-i18n="preview_title">预览</span>
+              <span class="grow"></span>
+              <button class="icon-btn" id="preview-open" type="button" title="新窗口打开" hidden>
+                <svg><use href="#i-external"/></svg>
+              </button>
+            </div>
+            <iframe id="preview-frame" title="PDF 预览"></iframe>
+            <div class="skeleton hidden" id="preview-skeleton" aria-hidden="true">
+              <div class="skeleton-line t shimmer"></div>
+              <div class="skeleton-line w90"></div>
+              <div class="skeleton-line w80"></div>
+              <div class="skeleton-line w60"></div>
+              <div class="skeleton-line w90" style="margin-top:10px"></div>
+              <div class="skeleton-line w80"></div>
+              <div class="skeleton-line w90"></div>
+            </div>
+            <div class="preview-empty" id="preview-empty">
+              <svg><use href="#i-layers"/></svg>
+              <span data-i18n="preview_placeholder">上传文件后，这里显示实际排版效果</span>
+            </div>
+          </div>
         </div>
+      </div>
     </section>
 
-    <!-- 步骤 4: 转换 + 结果仪表盘 -->
+    <!-- Step 4 转换 -->
     <section class="card" id="card-convert">
-        <div class="card-head">
-            <span class="card-step">4</span>
-            <h2 data-i18n="step4_title">转换 & 下载</h2>
+      <div class="card-head">
+        <span class="card-step">4</span>
+        <h2 data-i18n="step4_title">转换与下载</h2>
+        <span class="card-hint" id="queue-hint"></span>
+      </div>
+      <div class="card-body">
+        <div class="action-row">
+          <button class="btn btn-primary btn-lg" id="convert-btn" disabled>
+            <svg><use href="#i-play"/></svg><span class="btn-text" data-i18n="convert_btn">开始转换</span>
+          </button>
+          <button class="btn btn-danger" id="cancel-btn" hidden>
+            <svg><use href="#i-stop"/></svg><span data-i18n="cancel_btn">取消任务</span>
+          </button>
+          <button class="btn btn-ghost" id="reset-btn">
+            <svg><use href="#i-refresh"/></svg><span data-i18n="reset_btn">重新开始</span>
+          </button>
+          <span class="kbd-hint"><kbd>Ctrl</kbd><kbd>Enter</kbd><span data-i18n="kbd_convert">开始转换</span></span>
         </div>
-        <div class="card-body">
-            <div class="action-row">
-                <button class="btn btn-primary btn-lg" id="convert-btn" disabled>
-                    <span class="btn-icon">⚡</span>
-                    <span class="btn-text" data-i18n="convert_btn">开始转换</span>
-                </button>
-                <button class="btn btn-ghost" id="reset-btn" data-i18n="reset_btn">重置</button>
-                <span class="kbd-hint">
-                    <kbd>Ctrl</kbd>+<kbd>Enter</kbd> <span data-i18n="kbd_convert">开始转换</span>
-                </span>
-            </div>
 
-            <!-- 进度 + 日志 -->
-            <div class="progress-wrap hidden" id="progress-wrap">
-                <div class="progress">
-                    <div class="progress-bar" id="progress-bar" style="width: 0%">0%</div>
-                </div>
-                <details class="log-details" open>
-                    <summary data-i18n="log_title">实时日志</summary>
-                    <div class="log-container" id="log-container"></div>
-                </details>
-            </div>
-
-            <!-- 结果仪表盘 -->
-            <div class="result-dashboard hidden" id="result-dashboard">
-                <div class="dashboard-header">
-                    <div class="dashboard-title">
-                        <div class="dashboard-icon">✓</div>
-                        <div>
-                            <div class="dashboard-title-text" data-i18n="result_dashboard_title">转换完成</div>
-                            <div class="dashboard-subtitle" id="dashboard-subtitle"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="result-summary">
-                    <div class="summary-item success">
-                        <div class="summary-icon">✓</div>
-                        <div class="summary-num" id="summary-success">0</div>
-                        <div class="summary-label" data-i18n="result_success">成功</div>
-                    </div>
-                    <div class="summary-item failed">
-                        <div class="summary-icon">✕</div>
-                        <div class="summary-num" id="summary-failed">0</div>
-                        <div class="summary-label" data-i18n="result_failed">失败</div>
-                    </div>
-                    <div class="summary-item total">
-                        <div class="summary-icon">∑</div>
-                        <div class="summary-num" id="summary-total">0</div>
-                        <div class="summary-label" data-i18n="result_total">总计</div>
-                    </div>
-                </div>
-                <div class="result-actions">
-                    <a id="download-link" class="btn btn-success btn-lg" href="#">
-                        <span class="btn-icon">⬇</span>
-                        <span data-i18n="download_all">下载全部 (ZIP)</span>
-                    </a>
-                    <a id="download-csv" class="btn btn-ghost" href="#" hidden>
-                        <span class="btn-icon">📊</span>
-                        <span data-i18n="download_csv">下载汇总报告</span>
-                    </a>
-                </div>
-                <div class="result-files" id="result-files"></div>
-                <div class="result-error hidden" id="result-error">
-                    <div class="error-icon">⚠</div>
-                    <div class="error-body">
-                        <div class="error-title" id="error-title"></div>
-                        <div class="error-suggestion" id="error-suggestion"></div>
-                    </div>
-                </div>
-            </div>
+        <div class="progress-block hidden" id="progress-block">
+          <div class="progress-head">
+            <span class="progress-state"><span class="dot ok" id="progress-dot"></span><span id="progress-state-text">准备中</span></span>
+            <span class="progress-pct" id="progress-pct">0%</span>
+          </div>
+          <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+          <details class="log-panel" open>
+            <summary data-i18n="log_title">运行日志</summary>
+            <div class="log-box" id="log-box"></div>
+          </details>
         </div>
+
+        <div class="result hidden" id="result">
+          <div class="result-head">
+            <span class="result-badge" id="result-badge"><svg><use href="#i-check"/></svg></span>
+            <div>
+              <div class="result-title" id="result-title">转换完成</div>
+              <div class="result-sub" id="result-sub"></div>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat ok"><div class="stat-num" id="stat-success">0</div><div class="stat-label" data-i18n="result_success">成功</div></div>
+            <div class="stat err"><div class="stat-num" id="stat-failed">0</div><div class="stat-label" data-i18n="result_failed">失败</div></div>
+            <div class="stat"><div class="stat-num" id="stat-pages">0</div><div class="stat-label" data-i18n="result_pages">总页数</div></div>
+            <div class="stat"><div class="stat-num" id="stat-time">—</div><div class="stat-label" data-i18n="result_time">耗时</div></div>
+          </div>
+          <div class="result-actions">
+            <a id="download-link" class="btn btn-primary" href="#" hidden>
+              <svg><use href="#i-download"/></svg><span data-i18n="download_all">下载全部 ZIP</span>
+            </a>
+            <a id="download-csv" class="btn btn-secondary" href="#" hidden>
+              <svg><use href="#i-file-text"/></svg><span data-i18n="download_csv">下载汇总表</span>
+            </a>
+            <button class="btn btn-ghost" id="retry-btn" type="button" hidden>
+              <svg><use href="#i-refresh"/></svg><span data-i18n="retry_btn">重跑本次任务</span>
+            </button>
+          </div>
+          <div class="file-table" id="file-table" hidden>
+            <div class="file-row head">
+              <span data-i18n="col_file">文件</span>
+              <span data-i18n="col_pages">页数</span>
+              <span class="col-hide" data-i18n="col_size">大小</span>
+              <span style="text-align:right" data-i18n="col_action">操作</span>
+            </div>
+            <div class="file-scroll" id="file-rows"></div>
+          </div>
+          <div class="alert danger hidden" id="result-error" style="margin-top:14px"></div>
+        </div>
+      </div>
     </section>
 
-</main>
-
-<!-- 全局 toast -->
-<div id="toast" class="toast hidden"></div>
-
-<!-- 全局错误模态框 -->
-<div id="error-modal" class="modal hidden" role="dialog">
-    <div class="modal-box">
-        <div class="modal-icon">⚠</div>
-        <div class="modal-title" id="modal-title">错误</div>
-        <div class="modal-message" id="modal-message"></div>
-        <div class="modal-suggestion" id="modal-suggestion"></div>
-        <button class="btn btn-primary" id="modal-close" data-i18n="modal_close">我知道了</button>
-    </div>
+    <p style="text-align:center;color:var(--text-dim);font-size:11.5px;margin-top:26px">
+      {{ brand.copyright or '© 2025 md2pdf' }}
+    </p>
+  </main>
 </div>
 
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">提示</div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <div class="modal-suggestion hidden" id="modal-suggestion"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel" hidden data-i18n="cancel">取消</button>
+      <button class="btn btn-primary" id="modal-ok" data-i18n="modal_close">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__BOOT__ = {
+  brand: {{ brand|tojson }},
+  themes: {{ themes|tojson }},
+  codeThemes: {{ code_themes|tojson }},
+  fonts: {{ available_fonts|tojson }},
+  engines: {{ engines|tojson }},
+  maxUploadMb: {{ max_upload_mb }}
+};
+</script>
 <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/options.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-
 </body>
 </html>

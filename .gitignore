@@ -206,3 +206,12 @@ htmlcov/
 .pytest_cache/
 *.pyc
 __pycache__/
+
+# 内部 AI 协作文档区：只本地保留，不进入版本库
+ai-docs/
+
+# md2pdf 3.0 运行时数据（任务结果 / API 用量 / 用户自定义模板）
+data/
+user_templates/*.json
+*.tmp
+

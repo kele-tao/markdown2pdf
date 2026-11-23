@@ -1,259 +1,204 @@
-"""核心渲染：Markdown → HTML → PDF，Word → PDF。
-
-支持的样式选项：
-- 字体/字号/边距/行距/对齐/颜色（基础）
-- 公式渲染（MathJax，需要联网拉 MathJax 库）
-- 页眉文字 + 页脚 + 页码
-- 图片尺寸限制
-"""
+"""渲染门面：Markdown / Word → PDF。上层（worker / routes / api）只依赖本模块。"""
+import logging
 import os
-import platform
 from typing import Optional
 
-import pypandoc
+from pypdf import PdfReader, PdfWriter
 
-# WeasyPrint 是重量级依赖且需要系统库（libgobject 等），延迟导入避免启动崩溃
-# 实际使用时再 import
-def _import_weasyprint():
-    """延迟导入 weasyprint，错误时给出友好提示。"""
-    try:
-        import weasyprint
-        return weasyprint
-    except OSError as e:
-        if 'libgobject' in str(e) or 'libpango' in str(e):
-            raise RuntimeError(
-                'WeasyPrint 缺少系统库（libgobject/libpango）。'
-                '请参考 https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation 安装系统依赖。'
-            ) from e
-        raise
-
-from .config import DEFAULT_STYLE, FALLBACK_FONT, PLATFORM_FONTS
+from .config import DEFAULT_STYLE
+from .engine import (
+    EngineUnavailable, engine_status, get_printer, pick_engine, render_html_to_pdf,
+)
+from .errors import AppError, E_ENGINE_UNAVAILABLE, E_FILE_NOT_FOUND
+from .html_doc import build_document
+from .markdown_render import build_toc, render_markdown
+from .themes import resolve_style
 from .utils import preprocess_markdown_images, read_file_with_fallback
 
+log = logging.getLogger(__name__)
 
-# MathJax CDN（如果用户离线，可改成内嵌包）
-MATHJAX_CONFIG = '''
-<script>
-window.MathJax = {
-    tex: {
-        inlineMath: [['$', '$'], ['\\\\(', '\\\\)']],
-        displayMath: [['$$', '$$'], ['\\\\[', '\\\\]']],
-        processEscapes: true
-    },
-    svg: { fontCache: 'global' }
-};
-</script>
-<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
-'''
+__all__ = [
+    'render_markdown_to_pdf', 'render_markdown_to_html', 'render_word_to_pdf',
+    'get_platform_font', 'engine_status', 'merge_pdfs_with_outline',
+]
 
 
-def _safe_css(s: str) -> str:
-    """CSS 注入：清理可能的 break-out。"""
-    return s.replace('</style', '<\\/style').replace('{{', '').replace('}}', '')
-
-
-def get_css(style_options: Optional[dict]) -> str:
-    """根据 style_options 拼出 WeasyPrint 用的 CSS。"""
-    opts = {**DEFAULT_STYLE, **(style_options or {})}
-
-    # 页眉 / 页脚 / 页码：用 CSS @page 实现
-    header_text = _safe_css(opts.get('header_text') or '')
-    header_align = opts.get('header_align', 'center')
-    footer_text = _safe_css(opts.get('footer_text') or '')
-    show_pn = opts.get('show_page_number', True)
-    pn_format = _safe_css(opts.get('page_number_format', '第 {page} 页 / 共 {total} 页'))
-
-    # 组合页眉
-    if header_text:
-        header_rule = f'@page {{ @top-{header_align} {{ content: "{header_text}"; font-size: 9pt; color: #666; border-bottom: 1px solid #ddd; padding-bottom: 4px; }} }}'
-    else:
-        header_rule = ''
-
-    # 组合页脚 + 页码
-    footer_parts = []
-    if footer_text:
-        footer_parts.append(f'"{footer_text}"')
-    if show_pn:
-        # WeasyPrint 支持 string() 函数，可以拼接
-        footer_parts.append(f'string(page) "/" counter(pages)')
-    if footer_parts:
-        # 注意：WeasyPrint 的 @bottom-center content 只接受一个 expression
-        # 我们用 string-set 技巧
-        footer_content = ' | '.join(footer_parts)
-        footer_rule = f'@page {{ @bottom-center {{ content: {footer_content}; font-size: 9pt; color: #666; border-top: 1px solid #ddd; padding-top: 4px; }} }}'
-    else:
-        footer_rule = ''
-
-    # 图片尺寸
-    img_max_w = opts.get('image_max_width', '100%')
-    img_max_h = opts.get('image_max_height', '')
-    img_max_h_css = f' max-height: {img_max_h};' if img_max_h else ''
-
-    return f"""
-{header_rule}
-{footer_rule}
-@page {{
-    size: A4;
-    margin: {opts['page_margin']};
-    @bottom-right {{
-        content: counter(page);
-        font-size: 9pt;
-        color: #999;
-    }}
-}}
-html {{
-    font-size: {opts['font_size']};
-}}
-body {{
-    font-family: {opts['font_family']};
-    line-height: {opts['line_height']};
-    color: {opts['text_color']};
-    text-align: {opts['text_align']};
-    margin: 0;
-    padding: 0;
-}}
-a {{
-    color: {opts['link_color']};
-    text-decoration: none;
-}}
-a:hover {{
-    text-decoration: underline;
-}}
-.markdown-body {{
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0;
-}}
-h1, h2, h3, h4, h5, h6 {{
-    font-family: "Helvetica", "Arial", "Microsoft YaHei", sans-serif;
-    font-weight: 700;
-    margin-top: 2em;
-    margin-bottom: 1em;
-    color: {opts['heading_color']};
-    line-height: 1.3;
-    text-align: left;
-    page-break-after: avoid;
-}}
-h1 {{ font-size: 24pt; border-bottom: 2px solid {opts['heading_color']}; padding-bottom: .2em; page-break-before: always; }}
-h1:first-of-type {{ page-break-before: avoid; }}
-h2 {{ font-size: 18pt; border-bottom: 1px solid #ccc; padding-bottom: .2em; }}
-h3 {{ font-size: 14pt; }}
-p {{ margin-top: 0; margin-bottom: 1.2em; }}
-img {{
-    max-width: {img_max_w};{img_max_h_css}
-    height: auto; display: block;
-    margin: 1.5em auto; border: 1px solid #ddd;
-    padding: 4px; border-radius: 4px;
-    page-break-inside: avoid;
-}}
-/* MathJax 公式容器：避免被分页切断 */
-mjx-container, .math, .math-display {{
-    page-break-inside: avoid;
-}}
-mjx-container {{
-    margin: 1em 0;
-}}
-blockquote {{
-    margin: 1.5em 0; padding: .5em 1.5em;
-    color: #555; background-color: #f9f9f9; border-left: 5px solid #ccc;
-    page-break-inside: avoid;
-}}
-table {{
-    width: 100%; border-collapse: collapse; margin: 1.5em 0; display: table;
-    page-break-inside: avoid;
-}}
-th, td {{ border: 1px solid #ccc; padding: .75em; text-align: left; }}
-th {{ background-color: #f2f2f2; font-weight: 700; }}
-ul, ol {{ padding-left: 2em; margin-bottom: 1.2em; }}
-pre {{
-    background-color: #f6f8fa; border: 1px solid #d1d5da;
-    border-radius: 6px; padding: 16px; overflow: auto;
-    font-size: 85%; line-height: 1.45;
-    page-break-inside: avoid;
-}}
-code, tt {{
-    font-family: "SFMono-Regular",Consolas,"Liberation Mono",Menlo,Courier,monospace;
-    font-size: 90%;
-}}
-pre > code {{ padding: 0; margin: 0; background-color: transparent; border: 0; }}
-"""
-
-
-def _build_html(html_body: str, enable_mathjax: bool) -> str:
-    """拼出完整 HTML，可选注入 MathJax。"""
-    mathjax = MATHJAX_CONFIG if enable_mathjax else ''
-    return f'''<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    {mathjax}
-</head>
-<body>
-<article class="markdown-body">{html_body}</article>
-</body>
-</html>'''
-
-
-def render_markdown_to_pdf(md_path: str, style_options: Optional[dict], out_path: Optional[str] = None) -> bytes:
-    """单个 Markdown 文件 → PDF 字节。"""
+def render_markdown_to_html(md_path: str, style_options: Optional[dict] = None) -> dict:
+    """只生成 HTML（预览 / 调试用）。返回 {html, headings, stats, style}。"""
+    if not os.path.isfile(md_path):
+        raise AppError(E_FILE_NOT_FOUND, f'文件不存在: {md_path}', '请重新上传文件', status=404)
+    style = resolve_style(style_options)
     md_content = read_file_with_fallback(md_path)
     processed = preprocess_markdown_images(md_content, os.path.dirname(md_path))
+    body, headings, stats = render_markdown(processed, style)
+    toc_html = ''
+    if style.get('auto_toc'):
+        toc_html = build_toc(headings, style)
+    title = os.path.splitext(os.path.basename(md_path))[0]
+    html_doc = build_document(body, style, toc_html=toc_html, title=title)
+    return {'html': html_doc, 'headings': headings, 'stats': stats, 'style': style,
+            'toc_html': toc_html}
 
-    opts = {**DEFAULT_STYLE, **(style_options or {})}
-    code_theme = opts.get('code_theme', 'kate')
-    enable_mathjax = opts.get('enable_mathjax', True)
+
+def render_markdown_to_pdf(md_path: str, style_options: Optional[dict],
+                           out_path: Optional[str] = None,
+                           timeout: Optional[float] = None,
+                           engine: Optional[str] = None,
+                           page_map: Optional[dict] = None) -> bytes:
+    """单个 Markdown 文件 → PDF 字节（同时可落盘）。
+
+    page_map: 可选的标题 → 页码映射；不传则内部两趟渲染计算目录页码。
+    """
+    from .config import PREVIEW_TIMEOUT
+    if not os.path.isfile(md_path):
+        raise AppError(E_FILE_NOT_FOUND, f'文件不存在: {md_path}', '请重新上传文件', status=404)
+    style = resolve_style(style_options)
+    md_content = read_file_with_fallback(md_path)
+    base_dir = os.path.dirname(os.path.abspath(md_path))
+    processed = preprocess_markdown_images(md_content, base_dir)
+    body, headings, stats = render_markdown(processed, style)
+    toc_html = build_toc(headings, style) if style.get('auto_toc') else ''
+    title = os.path.splitext(os.path.basename(md_path))[0]
+
+    chosen = engine or pick_engine()
+    degraded = chosen == 'weasyprint'
+    # WeasyPrint 不执行 JS：公式渲染不了，所以要显式提示而不是静默产出源码
+    html_doc = build_document(body, style, toc_html=toc_html, title=title,
+                              for_weasyprint=degraded)
+    target = out_path or os.path.join(base_dir, '_md2pdf_tmp.pdf')
+    result = render_html_to_pdf(html_doc, base_dir, target,
+                                style, timeout=timeout or PREVIEW_TIMEOUT, engine=chosen)
+
+    # 自动目录补页码：先渲染「无目录」版本定位标题页码，再按目录页数偏移重渲染。
+    # 因为目录块以分页结束（break-after: page），正文分页不受目录插入影响。
+    if style.get('auto_toc') and headings and page_map is None:
+        plain_html = build_document(body, style, toc_html='', title=title,
+                                    for_weasyprint=False)
+        plain_pdf = target + '.plain.pdf'
+        try:
+            plain_result = render_html_to_pdf(
+                plain_html, base_dir, plain_pdf, style,
+                timeout=timeout or PREVIEW_TIMEOUT, engine='chromium' if chosen != 'weasyprint' else chosen)
+            base_map = toc_page_map(plain_pdf, headings)
+            base_pages = plain_result.get('pages') or 0
+            final_pages = result.get('pages') or 0
+            offset = max(0, final_pages - base_pages)
+            if base_map:
+                shifted = {k: (v + offset) for k, v in base_map.items()}
+                toc_with_pages = build_toc(headings, style, shifted)
+                html_doc2 = build_document(body, style, toc_html=toc_with_pages, title=title,
+                                           for_weasyprint=False)
+                result = render_html_to_pdf(html_doc2, base_dir, target, style,
+                                            timeout=timeout or PREVIEW_TIMEOUT, engine=chosen)
+                result['toc_pages'] = shifted
+        except Exception as e:  # pragma: no cover - 目录页码失败不应阻断转换
+            log.warning('自动目录页码计算失败: %s', e)
+        finally:
+            try:
+                if os.path.isfile(plain_pdf):
+                    os.remove(plain_pdf)
+            except OSError:
+                pass
 
     try:
-        # markdown+tex_math_dollars 让 pandoc 把 $...$ 识别为 math，输出 class="math"
-        # 但保留原文，因为 MathJax 在浏览器/WeasyPrint 加载后再渲染
-        html_body = pypandoc.convert_text(
-            source=processed,
-            to='html',
-            format='markdown+tex_math_dollars+latex_macros',
-            extra_args=[f'--highlight-style={code_theme}', '--mathjax'],
-        )
-    except RuntimeError as e:
-        raise RuntimeError(f'pandoc 转换失败: {e}') from e
-
-    full_html = _build_html(html_body, enable_mathjax)
-
-    weasyprint = _import_weasyprint()
-    css = weasyprint.CSS(string=get_css(opts))
-    # 注意：WeasyPrint 不会执行 JavaScript，所以 MathJax 不会真正渲染公式
-    # 这是已知限制——要真正渲染公式需要用 MathJax-node 或 KaTeX 服务器端渲染
-    pdf_bytes = weasyprint.HTML(string=full_html).write_pdf(stylesheets=[css])
-
-    if out_path:
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        with open(out_path, 'wb') as f:
-            f.write(pdf_bytes)
-
+        with open(target, 'rb') as f:
+            pdf_bytes = f.read()
+    except OSError as e:
+        raise AppError(E_ENGINE_UNAVAILABLE, f'读取渲染结果失败: {e}',
+                       '请检查磁盘空间', status=500) from e
+    if not out_path:
+        try:
+            os.remove(target)
+        except OSError:
+            pass
     return pdf_bytes
 
 
+def _norm_text(text: str) -> str:
+    import re as _re
+    return _re.sub(r'\s+', '', text or '')
+
+
+def _page_texts(pdf_path: str) -> list:
+    try:
+        with open(pdf_path, 'rb') as f:
+            return [(page.extract_text() or '') for page in PdfReader(f).pages]
+    except Exception as e:  # pragma: no cover
+        log.warning('读取 PDF 文本失败: %s', e)
+        return []
+
+
+def toc_page_map(pdf_path: str, headings: list) -> dict:
+    """在「无目录」版本 PDF 中定位每个标题所在页码。"""
+    pages = _page_texts(pdf_path)
+    if not pages:
+        return {}
+    norm_pages = [_norm_text(page) for page in pages]
+    out = {}
+    search_from = 0
+    for h in headings:
+        key = _norm_text(h.get('text'))
+        if not key:
+            continue
+        for idx in range(search_from, len(norm_pages)):
+            if key in norm_pages[idx]:
+                out[h.get('id') or h.get('text')] = idx + 1
+                search_from = idx
+                break
+    return out
+
+
 def get_platform_font() -> str:
-    """获取当前平台的合适中文字体（用于 Word 转换）。"""
-    sysname = platform.system()
-    return PLATFORM_FONTS.get(sysname, FALLBACK_FONT)
+    """当前平台推荐中文字体（Word 转换用）。"""
+    import platform
+    from .config import FALLBACK_FONT, PLATFORM_FONTS
+    return PLATFORM_FONTS.get(platform.system(), FALLBACK_FONT)
 
 
-def render_word_to_pdf(word_path: str, out_path: str, style_options: Optional[dict] = None) -> None:
-    """Word 文件 → PDF（落盘到 out_path）。
+def render_word_to_pdf(word_path: str, out_path: str,
+                       style_options: Optional[dict] = None) -> None:
+    """Word → PDF（委托 word 模块，保持旧函数签名）。"""
+    from .word import convert_word_sync
+    convert_word_sync(word_path, out_path, style_options)
 
-    字体根据操作系统自动选择，不再硬编码 Microsoft YaHei。
-    """
-    mainfont = get_platform_font()
-    extra = [
-        '--pdf-engine=xelatex',
-        '-V', f'mainfont={mainfont}',
-        '-V', 'geometry:margin=2.54cm',
-    ]
-    # 可选页眉页脚（通过 LaTeX 变量）
-    opts = {**DEFAULT_STYLE, **(style_options or {})}
-    if opts.get('header_text'):
-        # 用 fancyhdr 包需要在 preamble 里设置，这里简化
-        extra += ['-V', f'header-includes={{\\fancyhead[C]{{{opts["header_text"]}}}}}']
 
-    pypandoc.convert_file(word_path, 'pdf', outputfile=out_path, extra_args=extra)
+def merge_pdfs_with_outline(pdf_paths, out_path: str, bookmarks=None) -> int:
+    """合并 PDF 并写入书签（合并结果自带目录）。"""
+    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
+    writer = PdfWriter()
+    start_page = 0
+    for idx, path in enumerate(pdf_paths):
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, 'rb') as f:
+                reader = PdfReader(f)
+                writer.append(reader)
+                label = ''
+                if bookmarks and idx < len(bookmarks):
+                    label = bookmarks[idx]
+                label = label or os.path.splitext(os.path.basename(path))[0]
+                writer.add_outline_item(label, start_page)
+                start_page += len(reader.pages)
+        except Exception as e:  # pragma: no cover - 坏 PDF
+            log.warning('合并时跳过 %s: %s', path, e)
+    with open(out_path, 'wb') as f:
+        writer.write(f)
+    return _count_pages(out_path)
+
+
+def _count_pages(path: str) -> int:
+    try:
+        with open(path, 'rb') as f:
+            return len(PdfReader(f).pages)
+    except Exception:
+        return 0
+
+
+def warmup() -> None:
+    """服务启动时预热 Chromium（不阻塞主流程，失败只记日志）。"""
+    try:
+        if pick_engine() == 'chromium':
+            get_printer().ensure_started()
+    except Exception as e:  # pragma: no cover
+        log.warning('Chromium 预热失败: %s', e)

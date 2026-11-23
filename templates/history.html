@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>历史任务 · {{ brand.product_name or 'md2pdf' }}</title>
+<meta name="theme-color" content="{{ brand.theme_color or '#1d4ed8' }}">
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 108.5-8.5A8.4 8.4 0 005.4 6"/><path d="M3.5 3v3.6h3.6M12 7.5V12l3 1.8"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 0114.6-5.9M20.5 12a8.5 8.5 0 01-14.6 5.9"/><path d="M18 2.5V7h-4.5M6 21.5V17h4.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17M9 6.5V4.2A1.2 1.2 0 0110.2 3h3.6A1.2 1.2 0 0115 4.2v2.3"/><path d="M5.5 6.5l1 13a1.5 1.5 0 001.5 1.4h8a1.5 1.5 0 001.5-1.4l1-13"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9L2.6 17a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 019.5 3.5a8.5 8.5 0 1011 11z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V7z"/><path d="M14 2v5h5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7.5l-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5"/></symbol>
+</svg>
+<header class="app-header">
+  <a class="brand" href="/">
+    <span class="brand-logo" style="background:{{ brand.theme_color or '#1d4ed8' }}">{{ brand.logo_text or 'M' }}</span>
+    <span>
+      <span class="brand-name">{{ brand.product_name or 'md2pdf' }}</span>
+      <span class="brand-sub" data-i18n="brand_sub">{{ brand.tagline or '文档 → 高质量 PDF' }}</span>
+    </span>
+  </a>
+  <nav class="header-nav">
+    <a href="/" data-i18n="nav_convert">转换</a>
+    <a href="/history" class="active" data-i18n="nav_history">历史任务</a>
+    <a href="/api/v1/ping" target="_blank" rel="noopener" data-i18n="nav_api">API</a>
+  </nav>
+  <div class="header-spacer"></div>
+  <div class="header-tools">
+    <button class="lang-btn" id="lang-toggle" title="切换语言" aria-label="切换语言">
+      <span id="lang-zh" class="on">中</span><span class="off">/</span><span id="lang-en" class="off">EN</span>
+    </button>
+    <button class="icon-btn theme-btn" id="theme-toggle" title="切换主题" aria-label="切换明暗主题">
+      <svg class="i-moon"><use href="#i-moon"/></svg>
+      <svg class="i-sun"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="main" style="max-width:1120px">
+  <div class="page-head">
+    <h1 class="page-title" data-i18n="history_page_title">历史任务</h1>
+    <p class="page-sub" data-i18n="history_page_sub">服务重启后任务与结果仍可查、可下载；可重跑、删除、批量下载。</p>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="toolbar-row">
+        <input type="search" class="ctrl search-input" id="history-search" placeholder="搜索文件名 / 任务 ID" aria-label="搜索">
+        <select class="ctrl" id="history-filter" style="width:auto">
+          <option value="all" data-i18n="filter_all">全部状态</option>
+          <option value="SUCCESS" data-i18n="filter_success">成功</option>
+          <option value="FAILURE" data-i18n="filter_failure">失败</option>
+          <option value="RUNNING" data-i18n="filter_running">进行中</option>
+          <option value="CANCELLED" data-i18n="filter_cancelled">已取消</option>
+        </select>
+        <button class="btn btn-secondary" id="history-refresh">
+          <svg><use href="#i-refresh"/></svg><span data-i18n="refresh">刷新</span>
+        </button>
+        <button class="btn btn-ghost" id="history-batch" disabled>
+          <svg><use href="#i-download"/></svg><span data-i18n="batch_download">批量下载所选</span>
+        </button>
+      </div>
+      <div id="history-body">
+        <div class="empty-state">
+          <svg><use href="#i-history"/></svg>
+          <span class="t" data-i18n="loading">加载中…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">提示</div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <div class="modal-suggestion hidden" id="modal-suggestion"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel" hidden data-i18n="cancel">取消</button>
+      <button class="btn btn-primary" id="modal-ok" data-i18n="modal_close">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__BOOT__ = { brand: {{ brand|tojson }} };
+</script>
+<script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+</body>
+</html>

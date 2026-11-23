@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出错了 · md2pdf</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<main class="main" style="max-width:640px;padding-top:80px">
+  <div class="card"><div class="card-body" style="text-align:center;padding:40px 24px">
+    <div style="width:44px;height:44px;margin:0 auto 16px;border-radius:12px;display:grid;place-items:center;background:var(--danger-soft);color:var(--danger);font-size:22px">!</div>
+    <h1 class="page-title" style="font-size:20px">{{ error.message if error else '出错了' }}</h1>
+    {% if error and error.suggestion %}
+    <p class="page-sub" style="margin:10px auto 0">{{ error.suggestion }}</p>
+    {% endif %}
+    <p style="margin-top:6px;color:var(--text-dim);font-size:12px">错误码：{{ error.code if error else 'internal_error' }}</p>
+    <div class="action-row" style="justify-content:center;margin-top:22px">
+      <a class="btn btn-primary" href="/">返回工作台</a>
+      <a class="btn btn-ghost" href="/history">历史任务</a>
+    </div>
+  </div></div>
+</main>
+</body></html>
