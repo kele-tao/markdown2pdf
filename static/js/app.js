@@ -408,11 +408,14 @@
             openBtn.hidden = false;
             openBtn.onclick = () => window.open(url, '_blank', 'noopener');
             skeleton.classList.add('hidden');
-            // 某些环境（如内嵌 WebView）不支持内嵌 PDF，给出可操作提示
+            // 部分环境（内嵌 WebView / 未启用 PDF 插件）无法内嵌渲染，超时后给出可操作提示
             const hint = $('#preview-hint');
             if (hint) {
                 hint.classList.add('hidden');
-                setTimeout(() => { if (document.visibilityState === 'visible') return; }, 0);
+                setTimeout(() => {
+                    const f = $('#preview-frame');
+                    if (!f || !f.contentWindow || f.contentWindow.length < 0) hint.classList.remove('hidden');
+                }, 4000);
             }
         } catch (err) {
             if (token !== state.previewToken) return;

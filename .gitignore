@@ -215,3 +215,6 @@ data/
 user_templates/*.json
 *.tmp
 
+# 本地验证产物
+shots/
+
