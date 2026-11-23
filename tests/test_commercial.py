@@ -475,3 +475,9 @@ def test_413_payload_shape():
     }, content_type='multipart/form-data')
     assert r.status_code == 413
     assert r.get_json()['code'] == 'file_too_large'
+def test_wsgi_application_entry_available():
+    """gunicorn / docker 使用 md2pdf.app_factory:application 作为 WSGI 入口。"""
+    from md2pdf.app_factory import application
+    assert application is not None
+    client = application.test_client()
+    assert client.get('/healthz').status_code == 200

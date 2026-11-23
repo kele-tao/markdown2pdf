@@ -166,10 +166,17 @@ def run():
     app.run(host=DEFAULT_HOST, port=DEFAULT_PORT, debug=False, use_reloader=False, threaded=True)
 
 
-application = None
+_application = None
 
 
-def __getattr__(name):  # 兼容 gunicorn md2pdf.app_factory:application
+def __getattr__(name):
+    """惰性提供 gunicorn 入口：md2pdf.app_factory:application。
+
+    不在 import 时创建应用，避免测试/CLI 场景意外启动工作线程。
+    """
+    global _application
     if name == 'application':
-        return create_app()
+        if _application is None:
+            _application = create_app()
+        return _application
     raise AttributeError(name)
