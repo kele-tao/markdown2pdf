@@ -331,7 +331,7 @@ def test_safe_to_url_path():
 def test_routes_registered():
     app = app_factory.create_app()
     rules = {r.rule for r in app.url_map.iter_rules()}
-    expected = ['/', '/healthz', '/prepare_upload', '/preview',
+    expected = ['/', '/healthz', '/prepare_upload', '/prepare_text', '/preview',
                 '/start_conversion', '/status/<task_id>', '/download/<task_id>',
                 '/sample/<name>', '/download/<task_id>/file/<path:rel>',
                 '/preview_result/<task_id>/<path:rel>']

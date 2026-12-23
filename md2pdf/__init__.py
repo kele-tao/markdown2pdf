@@ -16,7 +16,7 @@ import os
 
 _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _version_file = os.path.join(_root, 'version.py')
-__version__ = '3.0.0'
+__version__ = '3.1.0'
 try:  # 兼容 app.py 之外的调用（例如 pip 安装包结构）
     with open(_version_file, 'r', encoding='utf-8') as _f:
         for _line in _f:

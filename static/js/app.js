@@ -162,7 +162,7 @@
         fill('line_height', window.OPTIONS.line_height, window.DEFAULT_STYLE.line_height);
         fill('text_align', window.OPTIONS.text_align, window.DEFAULT_STYLE.text_align);
         fill('code_theme', (BOOT.codeThemes || []).map(c => ({
-            value: c.id, label: c.label + (c.mode === 'dark' ? ' · 深色' : '')
+            value: c.id, label: c.label + (c.mode === 'dark' ? t('code_theme_dark_suffix') : '')
         })), 'github');
     }
 
@@ -227,17 +227,55 @@
     }
 
     // ==================== 模式 / 上传方式 ====================
+    function dropHintKeys() {
+        const word = state.mode === 'word';
+        if (state.uploadType === 'files') {
+            return ['drop_hint_files', word ? 'drop_subhint_files_word' : 'drop_subhint_files'];
+        }
+        return ['drop_hint', word ? 'drop_subhint_word' : 'drop_subhint'];
+    }
+
+    // 上传方式（zip / files / folder / paste）统一驱动：文件选择框属性、拖拽区与粘贴面板互斥、提示文案
+    function applyUploadTypeUI() {
+        const isDir = state.uploadType === 'folder';
+        const isPaste = state.uploadType === 'paste';
+        const exts = state.mode === 'markdown' ? '.md,.markdown' : '.docx,.doc';
+        if (isPaste && state.mode !== 'markdown') {
+            const md = document.querySelector('input[name="mode"][value="markdown"]');
+            if (md) { md.checked = true; state.mode = 'markdown'; }
+        }
+        const fileInput = $('#file-input');
+        if (fileInput) {
+            fileInput.multiple = state.uploadType === 'files' || isDir;
+            fileInput.accept = state.uploadType === 'zip' ? '.zip' : exts;
+            if (isDir) fileInput.setAttribute('webkitdirectory', '');
+            else fileInput.removeAttribute('webkitdirectory');
+        }
+        const appendInput = $('#append-input');
+        if (appendInput) {
+            const appendZip = state.uploadType === 'zip';
+            appendInput.multiple = !appendZip;
+            appendInput.accept = appendZip ? '.zip' : exts;
+            if (isDir) appendInput.setAttribute('webkitdirectory', '');
+            else appendInput.removeAttribute('webkitdirectory');
+        }
+        const dz = $('#dropzone');
+        if (dz) dz.classList.toggle('hidden', isPaste);
+        const panel = $('#paste-panel');
+        if (panel) panel.classList.toggle('hidden', !isPaste);
+
+        const [textKey, hintKey] = dropHintKeys();
+        // data-i18n 属性跟着改，切换语言时 applyLang 才能重新套用正确文案
+        const dt = $('#dropzone-text');
+        if (dt) { dt.setAttribute('data-i18n', textKey); dt.textContent = t(textKey); }
+        const dh = $('#dropzone-hint');
+        if (dh) { dh.setAttribute('data-i18n', hintKey); dh.textContent = t(hintKey); }
+    }
+
     function onModeChange() {
         const checked = document.querySelector('input[name="mode"]:checked');
         state.mode = checked ? checked.value : 'markdown';
-        const fileInput = $('#file-input');
-        if (fileInput) {
-            fileInput.multiple = state.uploadType === 'folder';
-            fileInput.accept = state.uploadType === 'zip' ? '.zip'
-                : (state.mode === 'markdown' ? '.md,.markdown' : '.docx,.doc');
-        }
-        const sub = $('.dropzone-hint');
-        if (sub) sub.textContent = state.mode === 'markdown' ? t('drop_subhint') : t('drop_subhint_word');
+        applyUploadTypeUI();
         const previewBtn = $('#preview-btn');
         if (previewBtn) previewBtn.disabled = !(state.mode === 'markdown' && state.taskId);
         const fileWrap = $('#preview-file-wrap');
@@ -248,14 +286,12 @@
     function onUploadTypeChange() {
         const checked = document.querySelector('input[name="upload_type"]:checked');
         state.uploadType = checked ? checked.value : 'zip';
-        const fileInput = $('#file-input');
-        if (fileInput) {
-            fileInput.multiple = state.uploadType === 'folder';
-            fileInput.accept = state.uploadType === 'zip' ? '.zip'
-                : (state.mode === 'markdown' ? '.md,.markdown' : '.docx,.doc');
-            if (state.uploadType === 'folder') fileInput.setAttribute('webkitdirectory', '');
-            else fileInput.removeAttribute('webkitdirectory');
-        }
+        applyUploadTypeUI();
+    }
+
+    function setUploadType(type) {
+        const radio = document.querySelector('input[name="upload_type"][value="' + type + '"]');
+        if (radio) { radio.checked = true; onUploadTypeChange(); }
     }
 
     // ==================== 上传 ====================
@@ -285,6 +321,40 @@
         }
     }
 
+    // 上传/粘贴成功后统一接管：记录任务、文件列表、自动预览（两条入口共用，避免逻辑分叉）
+    function applyPrepared(data, chips) {
+        state.taskId = data.task_id;
+        state.previewFiles = data.preview_files || [];
+        try { sessionStorage.setItem('md2pdf.taskId', data.task_id); } catch (e) { /* ignore */ }
+        $('#upload-extra').hidden = false;
+        $('#convert-btn').disabled = false;
+        renderFileChips(state.previewFiles.length ? state.previewFiles : (chips || []));
+
+        if (data.warning === 'uploaded_but_no_md') {
+            showAlert(t('upload_no_md'), 'warning');
+            setStep(3);
+            $('#preview-btn').disabled = true;
+        } else if (state.mode === 'markdown' && state.previewFiles.length) {
+            showAlert(t('upload_ready_md', { n: state.previewFiles.length }), 'success');
+            const sel = $('#preview-file-select');
+            sel.innerHTML = '';
+            state.previewFiles.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                sel.appendChild(opt);
+            });
+            $('#preview-file-wrap').hidden = false;
+            $('#preview-btn').disabled = false;
+            setStep(3);
+            generatePreview();
+        } else {
+            showAlert(t('upload_ready_word'), 'success');
+            setStep(3);
+            renderPreviewEmpty(t('preview_placeholder'));
+        }
+    }
+
     async function upload(files) {
         if (!files || !files.length) return;
         const fd = new FormData();
@@ -293,7 +363,7 @@
         if (state.uploadType === 'zip') {
             const zip = Array.from(files).find(f => /\.zip$/i.test(f.name));
             if (!zip) {
-                UI.toast(window.t('error_title_invalid_zip') + '：请选择 .zip 文件', 'danger');
+                UI.toast(t('error_title_invalid_zip') + ' · ' + t('zip_only_hint'), 'danger');
                 return;
             }
             fd.append('zipfile', zip);
@@ -314,36 +384,7 @@
         setStep(2);
         try {
             const data = await UI.request('/prepare_upload', { method: 'POST', body: fd });
-            state.taskId = data.task_id;
-            state.previewFiles = data.preview_files || [];
-            try { sessionStorage.setItem('md2pdf.taskId', data.task_id); } catch (e) { /* ignore */ }
-            $('#upload-extra').hidden = false;
-            $('#convert-btn').disabled = false;
-            renderFileChips(state.previewFiles.length ? state.previewFiles : (state.pendingChips || []));
-
-            if (data.warning === 'uploaded_but_no_md') {
-                showAlert(t('upload_no_md'), 'warning');
-                setStep(3);
-                $('#preview-btn').disabled = true;
-            } else if (state.mode === 'markdown' && state.previewFiles.length) {
-                showAlert(t('upload_ready_md', { n: state.previewFiles.length }), 'success');
-                const sel = $('#preview-file-select');
-                sel.innerHTML = '';
-                state.previewFiles.forEach(name => {
-                    const opt = document.createElement('option');
-                    opt.value = name;
-                    opt.textContent = name;
-                    sel.appendChild(opt);
-                });
-                $('#preview-file-wrap').hidden = false;
-                $('#preview-btn').disabled = false;
-                setStep(3);
-                generatePreview();
-            } else {
-                showAlert(t('upload_ready_word'), 'success');
-                setStep(3);
-                renderPreviewEmpty(t('preview_placeholder'));
-            }
+            applyPrepared(data, state.pendingChips);
         } catch (err) {
             showAlert(err.message, 'danger', err.suggestion);
             UI.showError(err);
@@ -351,6 +392,78 @@
             setStep(2);
         } finally {
             setUploading(false);
+        }
+    }
+
+    // ==================== 粘贴 Markdown ====================
+    const PASTE_SAMPLE_NAME = 'example.md';
+
+    function updatePasteCount() {
+        const ta = $('#paste-content');
+        const box = $('#paste-count');
+        if (!ta || !box) return;
+        box.textContent = ta.value ? t('paste_chars', { n: ta.value.length }) : '';
+    }
+
+    async function fillPasteSample(forceName) {
+        const resp = await fetch('/sample/advanced.md');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        const ta = $('#paste-content');
+        if (ta) ta.value = text;
+        const name = $('#paste-filename');
+        if (name && (forceName || !name.value.trim())) name.value = PASTE_SAMPLE_NAME;
+        updatePasteCount();
+    }
+
+    async function submitPaste() {
+        const ta = $('#paste-content');
+        const content = ta ? ta.value : '';
+        if (!content.trim()) {
+            UI.toast(t('paste_empty'), 'warning');
+            if (ta) ta.focus();
+            return;
+        }
+        const nameInput = $('#paste-filename');
+        const filename = nameInput ? nameInput.value.trim() : '';
+        const btn = $('#paste-submit');
+        if (btn) { btn.disabled = true; btn.classList.add('loading'); }
+        setStep(2);
+        try {
+            const data = await UI.request('/prepare_text', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'markdown', content: content, filename: filename })
+            });
+            applyPrepared(data);
+        } catch (err) {
+            showAlert(err.message, 'danger', err.suggestion);
+            UI.showError(err);
+            state.taskId = null;
+            setStep(2);
+        } finally {
+            if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
+        }
+    }
+
+    // 一键体验：载入示例文本 → 走粘贴流程建任务 → 自动生成预览
+    async function runDemo() {
+        if (state.inProgress) return;
+        const btn = $('#hero-demo');
+        const label = btn ? btn.querySelector('[data-i18n]') : null;
+        const prevKey = label ? label.getAttribute('data-i18n') : '';
+        if (btn) btn.disabled = true;
+        if (label) label.textContent = t('hero_demo_loading');
+        try {
+            setUploadType('paste');
+            await fillPasteSample(true);
+            document.querySelector('#card-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            await submitPaste();
+        } catch (err) {
+            UI.toast(err.message || String(err), 'danger');
+        } finally {
+            if (btn) btn.disabled = false;
+            if (label && prevKey) { label.setAttribute('data-i18n', prevKey); label.textContent = t(prevKey); }
         }
     }
 
@@ -515,11 +628,13 @@
 
     function handleStatus(data) {
         if (!data || data.type === 'error') return;
+        // 终态收尾后（WS 关闭 + 轮询清理期间）可能还有一条迟到的状态回包，直接忽略避免重复渲染/重复 toast
+        if (!state.inProgress) return;
         const stateName = data.state || 'UNKNOWN';
         state.lastState = stateName;
         setProgress(stateName, data.progress || 0);
         appendLogs(data.logs);
-        if (data.queue_position) $('#queue-hint').textContent = '队列第 ' + data.queue_position + ' 位';
+        if (data.queue_position) $('#queue-hint').textContent = t('queue_position', { n: data.queue_position });
         if (stateName === 'SUCCESS' || stateName === 'FAILURE' || stateName === 'CANCELLED') {
             state.inProgress = false;
             closeStreams();
@@ -565,8 +680,8 @@
         $('#stat-time').textContent = UI.fmtDuration(data.duration);
 
         const sub = [];
-        if (data.engine) sub.push('引擎：' + data.engine);
-        if (data.task_id) sub.push('任务 ' + data.task_id.slice(0, 8));
+        if (data.engine) sub.push(t('engine_label', { engine: data.engine }));
+        if (data.task_id) sub.push(t('task_label', { id: data.task_id.slice(0, 8) }));
         $('#result-sub').textContent = sub.join(' · ');
 
         const dl = $('#download-link');
@@ -618,17 +733,26 @@
                 nameCell.title = f.name;
                 const pages = document.createElement('div');
                 pages.className = 'file-meta';
-                pages.textContent = f.status === 'failed' ? (f.error_code || '—') : (f.pages + ' 页');
+                pages.textContent = f.status === 'failed' ? (f.error_code || '—') : t('file_pages', { n: f.pages });
                 const size = document.createElement('div');
                 size.className = 'file-meta col-hide';
                 size.textContent = f.size ? UI.fmtBytes(f.size) : '—';
                 const actions = document.createElement('div');
                 actions.style.textAlign = 'right';
                 if (f.status === 'success' && f.url) {
+                    if (f.preview_url) {
+                        const pv = document.createElement('a');
+                        pv.className = 'file-link';
+                        pv.href = f.preview_url;
+                        pv.target = '_blank';
+                        pv.rel = 'noopener';
+                        pv.textContent = t('action_preview');
+                        actions.appendChild(pv);
+                    }
                     const a = document.createElement('a');
-                    a.className = 'file-link';
+                    a.className = 'file-link' + (f.preview_url ? ' file-link-sub' : '');
                     a.href = f.url;
-                    a.textContent = t('action_download') || '下载';
+                    a.textContent = t('action_download');
                     actions.appendChild(a);
                 } else {
                     const span = document.createElement('span');
@@ -658,7 +782,7 @@
             const data = await UI.request('/api/system');
             const q = data.queue || {};
             $('#queue-hint').textContent = q.running != null
-                ? ('并发 ' + q.running + '/' + q.workers + '，排队 ' + q.queued) : '';
+                ? t('sys_concurrency', { running: q.running, workers: q.workers, queued: q.queued }) : '';
         } catch (e) { /* ignore */ }
     }
 
@@ -675,7 +799,7 @@
             saveStyle();
             UI.toast(t('toast_queued'), 'success');
             startProgress(state.taskId);
-            if (data.queue_position > 1) $('#queue-hint').textContent = '队列第 ' + data.queue_position + ' 位';
+            if (data.queue_position > 1) $('#queue-hint').textContent = t('queue_position', { n: data.queue_position });
         } catch (err) {
             UI.showError(err);
         }
@@ -706,6 +830,9 @@
         $('#preview-file-wrap').hidden = true;
         $('#upload-extra').hidden = true;
         $('#file-chips').innerHTML = '';
+        $('#paste-content').value = '';
+        $('#paste-filename').value = '';
+        updatePasteCount();
         $('#preview-name').textContent = t('preview_title');
         $('#preview-frame').src = 'about:blank';
         $('#preview-open').hidden = true;
@@ -749,8 +876,10 @@
             appendInput.addEventListener('change', async () => {
                 if (!state.taskId || !appendInput.files.length) return;
                 const fd = new FormData();
-                fd.append('upload_type', state.uploadType);
-                if (state.uploadType === 'zip') fd.append('zipfile', appendInput.files[0]);
+                // 追加类型跟随当前上传方式：ZIP 走 zipfile，其余（文件/文件夹/粘贴后的任务）走 files[]
+                const appendZip = state.uploadType === 'zip';
+                fd.append('upload_type', appendZip ? 'zip' : 'files');
+                if (appendZip) fd.append('zipfile', appendInput.files[0]);
                 else Array.from(appendInput.files).forEach(f => fd.append('files[]', f, f.webkitRelativePath || f.name));
                 try {
                     const data = await UI.request('/append_files/' + state.taskId, { method: 'POST', body: fd });
@@ -776,6 +905,12 @@
 
         $('#preview-btn')?.addEventListener('click', generatePreview);
         $('#preview-file-select')?.addEventListener('change', generatePreview);
+        $('#paste-submit')?.addEventListener('click', submitPaste);
+        $('#paste-sample')?.addEventListener('click', () => {
+            fillPasteSample().catch(err => UI.toast(err.message || String(err), 'danger'));
+        });
+        $('#paste-content')?.addEventListener('input', updatePasteCount);
+        $('#hero-demo')?.addEventListener('click', runDemo);
         $('#convert-btn')?.addEventListener('click', startConversion);
         $('#cancel-btn')?.addEventListener('click', cancelConversion);
         $('#reset-btn')?.addEventListener('click', async () => {

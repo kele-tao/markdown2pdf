@@ -43,6 +43,10 @@ MAX_TOTAL_UNCOMPRESS_MB = _env_int('MD2PDF_MAX_TOTAL_UNCOMPRESS_MB', 1024)
 MAX_ZIP_ENTRIES = _env_int('MD2PDF_MAX_ZIP_ENTRIES', 5000)
 MAX_FILE_COUNT = _env_int('MD2PDF_MAX_FILE_COUNT', 200)
 
+# 直接粘贴 Markdown 文本的大小上限（字节，按 UTF-8 计）；与 ZIP 上传同一套任务流水线
+MAX_PASTE_BYTES = _env_int('MD2PDF_MAX_TEXT_KB', 2048) * 1024
+PASTE_DEFAULT_NAME = 'document.md'
+
 # 任务清理：超过 N 秒的任务目录会被清扫
 TASK_TTL_SECONDS = _env_int('MD2PDF_TASK_TTL_SECONDS', 7 * 24 * 60 * 60)
 

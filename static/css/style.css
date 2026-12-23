@@ -335,12 +335,12 @@ a:hover { text-decoration: underline; }
 }
 .mode-card input:checked + .mode-inner .mode-icon { background: var(--accent); color: #fff; }
 .mode-icon svg { width: 18px; height: 18px; }
-.mode-name { font-size: 13.5px; font-weight: 600; }
-.mode-desc { font-size: 12px; color: var(--text-dim); margin-top: 2px; line-height: 1.45; }
+.mode-name { display: block; font-size: 13.5px; font-weight: 600; }
+.mode-desc { display: block; font-size: 12px; color: var(--text-dim); margin-top: 2px; line-height: 1.45; }
 
 /* ============================== 上传 ============================== */
 .segmented {
-    display: inline-flex; padding: 3px; gap: 2px;
+    display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px;
     background: var(--surface-3); border-radius: 8px; margin-bottom: 14px;
 }
 .segmented label { position: relative; cursor: pointer; }
@@ -371,6 +371,21 @@ a:hover { text-decoration: underline; }
 .dropzone-icon svg { width: 26px; height: 26px; }
 .dropzone-text { font-size: 13.5px; font-weight: 550; }
 .dropzone-hint { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* 粘贴 Markdown 面板（与拖拽区互斥展示） */
+.paste-panel {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface-2); padding: 12px;
+}
+.paste-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.paste-head .section-title { margin: 0; text-transform: none; letter-spacing: 0; }
+.ctrl.paste-area {
+    height: 180px; padding: 10px 12px; resize: vertical; line-height: 1.6;
+    font-family: var(--font-mono); font-size: 12.5px;
+}
+.paste-meta { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.paste-meta .grow { flex: 1; }
+.paste-name { width: 200px; flex: 0 1 200px; }
 
 .file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .file-chip {
@@ -620,6 +635,7 @@ svg { width: 1em; height: 1em; flex: 0 0 auto; }
 .file-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-meta { color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .file-link { color: var(--accent); font-size: 12px; }
+.file-link-sub { margin-left: 10px; }
 .file-scroll { max-height: 320px; overflow-y: auto; }
 
 .badge {
@@ -714,8 +730,9 @@ svg { width: 1em; height: 1em; flex: 0 0 auto; }
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
+/* 右上角停靠：结果表「操作」列在页尾右侧，底部停靠会遮住刚生成的结果入口 */
 .toast-stack {
-    position: fixed; right: 20px; bottom: 20px; z-index: 300;
+    position: fixed; right: 20px; top: calc(var(--header-h) + 14px); z-index: 300;
     display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 40px));
 }
 .toast {

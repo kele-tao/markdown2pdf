@@ -7,8 +7,8 @@
 支持 **加粗**、*斜体*、~~删除线~~、`行内代码` 等。
 
 > 这是一段引用文字。
-> 
-> —— 鲁迅没说过这话
+>
+> —— 用来测试引用块的排版效果
 
 ## 列表
 
@@ -40,19 +40,29 @@ const greet = (name) => {
 greet('md2pdf');
 ```
 
+## 公式
+
+行内公式：质能方程 $E = mc^2$，勾股定理 $a^2 + b^2 = c^2$。
+
+块级公式：
+
+$$
+\int_{0}^{\infty} e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+$$
+
 ## 表格
 
 | 功能 | 支持 | 说明 |
 |---|---|---|
-| Markdown → PDF | ✅ | 通过 WeasyPrint 渲染 |
-| Word → PDF | ✅ | 通过 XeLaTeX 渲染 |
-| 自定义样式 | ✅ | 字体、边距、颜色 |
-| 批量处理 | ✅ | ZIP 或文件夹 |
+| Markdown → PDF | ✅ | 无头 Chromium 打印，公式与代码高亮矢量渲染 |
+| Word → PDF | ✅ | LibreOffice 无头转换，保留版式 |
+| 排版模板 | ✅ | 5 套内置模板，可微调字体、边距、页眉页脚 |
+| 批量处理 | ✅ | ZIP、文件夹或直接多选文件 |
 
 ## 链接
 
 - [md2pdf GitHub](https://github.com)
-- [Pandoc 文档](https://pandoc.org)
+- [KaTeX 文档](https://katex.org)
 
 ---
 

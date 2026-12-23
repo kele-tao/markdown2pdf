@@ -38,6 +38,7 @@ E_EMPTY_ZIP = 'empty_zip'
 E_NO_MATCHING_FILES = 'no_matching_files'
 E_FILE_TOO_LARGE = 'file_too_large'
 E_TOO_MANY_FILES = 'too_many_files'
+E_EMPTY_CONTENT = 'empty_content'
 E_INVALID_MODE = 'invalid_mode'
 E_INVALID_UPLOAD_TYPE = 'invalid_upload_type'
 E_INVALID_REQUEST = 'invalid_request'
@@ -98,6 +99,7 @@ ERROR_SUGGESTIONS = {
     E_FONT_MISSING: '系统中缺少所选字体：请安装对应字体包（如 fonts-noto-cjk），或换用默认字体。',
     E_PATH_TRAVERSAL: '检测到非法路径访问，请求已被拒绝。',
     E_FILE_TOO_LARGE: '请压缩文件或拆分后再上传。',
+    E_EMPTY_CONTENT: '请先粘贴要转换的 Markdown 文本。',
 }
 
 

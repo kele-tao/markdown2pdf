@@ -20,7 +20,7 @@ FROM python:3.12-slim
 
 LABEL maintainer="md2pdf contributors" \
       description="Convert Markdown / Word to beautifully typeset PDF" \
-      version="3.0.0"
+      version="3.1.0"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONIOENCODING=UTF-8 \

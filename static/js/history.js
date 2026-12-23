@@ -42,7 +42,7 @@
         const table = document.createElement('table');
         table.className = 'table';
         table.innerHTML = '<thead><tr>'
-            + '<th style="width:34px"><input type="checkbox" id="check-all" aria-label="全选"></th>'
+            + '<th style="width:34px"><input type="checkbox" id="check-all" aria-label="' + window.UI.escape(t('select_all')) + '"></th>'
             + '<th>' + window.UI.escape(t('col_created')) + '</th>'
             + '<th>' + window.UI.escape(t('col_mode')) + '</th>'
             + '<th>' + window.UI.escape(t('col_state')) + '</th>'
@@ -55,7 +55,7 @@
             const tr = document.createElement('tr');
             const canDownload = item.state === 'SUCCESS';
             tr.innerHTML = '<td><input type="checkbox" class="row-check" data-id="' + window.UI.escape(item.id) + '"'
-                + (state.selected.has(item.id) ? ' checked' : '') + ' aria-label="选择"></td>'
+                + (state.selected.has(item.id) ? ' checked' : '') + ' aria-label="' + window.UI.escape(t('select_row')) + '"></td>'
                 + '<td class="num">' + window.UI.escape(window.UI.fmtTime(item.created_at)) + '</td>'
                 + '<td>' + window.UI.escape(item.mode === 'word' ? t('mode_word') : t('mode_markdown')) + '</td>'
                 + '<td>' + stateBadge(item.state) + '</td>'
@@ -64,9 +64,10 @@
                     : '—') + '</td>'
                 + '<td class="num">' + window.UI.escape(window.UI.fmtDuration(item.duration)) + '</td>'
                 + '<td><div class="actions">'
-                + (canDownload ? '<a class="btn btn-sm btn-ghost" href="/download/' + encodeURIComponent(item.id) + '"><svg><use href="#i-download"/></svg></a>' : '')
-                + (item.mode === 'markdown' ? '<button class="btn btn-sm btn-ghost act-rerun" data-id="' + window.UI.escape(item.id) + '" title="重跑"><svg><use href="#i-refresh"/></svg></button>' : '')
-                + '<button class="btn btn-sm btn-ghost act-del" data-id="' + window.UI.escape(item.id) + '" title="删除"><svg><use href="#i-trash"/></svg></button>'
+                + (item.preview_url ? '<a class="btn btn-sm btn-ghost" href="' + window.UI.escape(item.preview_url) + '" target="_blank" rel="noopener" title="' + window.UI.escape(t('action_view')) + '" aria-label="' + window.UI.escape(t('action_view')) + '"><svg><use href="#i-eye"/></svg></a>' : '')
+                + (canDownload ? '<a class="btn btn-sm btn-ghost" href="/download/' + encodeURIComponent(item.id) + '" title="' + window.UI.escape(t('action_download')) + '" aria-label="' + window.UI.escape(t('action_download')) + '"><svg><use href="#i-download"/></svg></a>' : '')
+                + (item.mode === 'markdown' ? '<button class="btn btn-sm btn-ghost act-rerun" data-id="' + window.UI.escape(item.id) + '" title="' + window.UI.escape(t('action_rerun')) + '" aria-label="' + window.UI.escape(t('action_rerun')) + '"><svg><use href="#i-refresh"/></svg></button>' : '')
+                + '<button class="btn btn-sm btn-ghost act-del" data-id="' + window.UI.escape(item.id) + '" title="' + window.UI.escape(t('action_delete')) + '" aria-label="' + window.UI.escape(t('action_delete')) + '"><svg><use href="#i-trash"/></svg></button>'
                 + '</div></td>';
             tbody.appendChild(tr);
         });

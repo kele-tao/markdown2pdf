@@ -1,4 +1,4 @@
-# md2pdf 3.0
+# md2pdf 3.1
 
 > **把 Markdown / Word 变成专业排版的 PDF。**
 > 公式矢量渲染、代码高亮、宽表格不溢出、目录页码水印一次到位。批量上传，**完全离线**，可私有化部署与白标。
@@ -17,7 +17,7 @@
 ### 它解决什么问题
 
 同类工具「能转但不好看」：公式变成源码、宽表溢出页面、跨页表格丢表头、页眉页码错位。
-md2pdf 3.0 把这些当作可验收的质量判据，用**无头 Chromium 打印**保证完整 CSS / 公式 / 字体支持：
+md2pdf 3.x 把这些当作可验收的质量判据，用**无头 Chromium 打印**保证完整 CSS / 公式 / 字体支持：
 
 | 能力 | 说明 |
 |------|------|
@@ -29,9 +29,23 @@ md2pdf 3.0 把这些当作可验收的质量判据，用**无头 Chromium 打印
 | **中文字体** | 系统 CJK 字体自动探测与回退，缺字不会变成方框 |
 | **Word 转换** | LibreOffice 无头转换，保留标题/表格/图片/页眉页脚；缺失时 mammoth 降级并明确提示 |
 | **5 套排版模板** | 学术论文 / 商务报告 / 技术文档 / 简洁通用 / 经典默认，支持自定义模板落盘 |
+| **零门槛上手** | ZIP / 直接多选文件 / 整个文件夹 / 直接粘贴 Markdown；首页「一键体验示例」载入示例即出预览 |
 | **商业能力** | 并发队列 + 取消、任务持久化与历史页、ZIP/单文件/合并下载、水印、自动目录、结果汇总表 |
 | **集成** | REST API + API Key + 每日额度 + 统一错误码 `code/message/suggestion` + 同步转换接口 |
 | **白标** | `config/brand.json` 单一配置文件（产品名/LOGO/主题色/版权/上限） |
+
+### 界面预览
+
+| 工作台（浅色） | 工作台（暗色 · 粘贴 Markdown） |
+|---|---|
+| ![工作台](docs/screenshots/workbench.png) | ![暗色主题](docs/screenshots/workbench-dark.png) |
+
+| 转换结果（统计 + 逐文件预览/下载） | 任务历史 | 实际产出 PDF（公式 + 表格） |
+|---|---|---|
+| ![转换结果](docs/screenshots/result.png) | ![历史任务](docs/screenshots/history.png) | ![PDF 输出](docs/screenshots/pdf-output.png) |
+
+> 以上截图均取自本仓库真实运行界面（`python app.py` 后上传 / 粘贴示例文档转换得到），
+> PDF 截图由实际产出的 `advanced.pdf` 第 3 页渲染而来。
 
 ### 快速开始
 
@@ -62,9 +76,12 @@ python app.py                              # http://127.0.0.1:5000
 ### 使用流程
 
 1. 选择模式：Markdown 或 Word
-2. 上传 ZIP 压缩包或整个文件夹（单包上限默认 100MB）
+2. 选择上传方式：ZIP 压缩包 / 选择文件（`.md`、`.docx` 可多选，无需打包）/ 文件夹 / 直接粘贴 Markdown
+   （单包上限默认 100MB，粘贴文本按 UTF-8 上限默认 2MB）
 3. 选择排版模板 → 调整字体/页眉页脚/目录/水印 → 右侧实时预览
-4. 开始转换 → 查看结果汇总表 → 下载 ZIP / 单文件 / 合并 PDF / 汇总 CSV
+4. 开始转换 → 查看结果汇总表 → 逐文件预览 / 下载 ZIP / 单文件 / 合并 PDF / 汇总 CSV
+
+首页「一键体验示例」把示例文档直接送进粘贴流程并生成预览，无需准备任何文件即可看到排版效果。
 
 历史任务页（`/history`）支持查看、重跑、删除与批量下载；服务重启后任务与结果仍在。
 
@@ -86,6 +103,7 @@ python app.py                              # http://127.0.0.1:5000
 | `MD2PDF_TASK_TTL_SECONDS` | 604800 | 任务保留时长（7 天） |
 | `MD2PDF_RENDER_ENGINE` | auto | `auto` / `chromium` / `weasyprint` |
 | `MD2PDF_MAX_TOTAL_UNCOMPRESS_MB` | 1024 | ZIP 解压后总大小上限 |
+| `MD2PDF_MAX_TEXT_KB` | 2048 | 粘贴 Markdown 文本上限（KB，按 UTF-8 字节计） |
 | `MD2PDF_MAX_ZIP_ENTRIES` | 5000 | ZIP 条目数上限 |
 | `MD2PDF_SOFFICE` | 空 | 手动指定 LibreOffice 可执行文件 |
 
@@ -108,7 +126,8 @@ python -m pytest -q
 
 测试真正产出 PDF 并做文本断言（公式无源码残留、宽表页数与尺寸、页眉页脚页码、目录页码、
 代码高亮多色、模板体系），另覆盖并发队列、取消、任务持久化、路径穿越、ZIP 炸弹、
-超大文件、API 鉴权与统一错误响应。
+超大文件、API 鉴权与统一错误响应，以及粘贴 Markdown 建任务、直接选文件上传、
+历史预览入口与中英双语词典完整性（`pytest -q` 共 103 个用例）。
 
 ### 已知限制
 
@@ -130,6 +149,10 @@ vector math (offline KaTeX), syntax highlighting (12 themes), wide tables that n
 with repeated headers across pages, configurable page breaks, header/footer with page numbers,
 CJK font fallback, 5 layout templates, batch queue with cancellation, persistent task history,
 watermark, auto TOC, ZIP/single/merged downloads, and a REST API with API keys.
+
+Zero-friction entry points: pick individual files (no zipping), paste Markdown straight into
+the workbench, or hit **Try the demo** on the landing page to load the sample document and
+get a live preview immediately.
 
 ### Quick start
 
@@ -174,7 +197,8 @@ md2pdf/                后端（渲染 / 任务 / API / 路由）
   api.py               REST API
 templates/             页面模板（index / history / error / 404）
 static/                样式、脚本、离线 KaTeX
-tests/                 pytest（质量基线 / 商业化能力 / smoke / e2e）
+tests/                 pytest（质量基线 / 商业化能力 / 体验增强 / smoke / e2e）
+docs/screenshots/      README 界面截图（真实运行产物）
 ai-docs/               需求、设计、API 契约、测试与缺陷（本地文档区）
 ```
 

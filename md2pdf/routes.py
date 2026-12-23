@@ -9,18 +9,22 @@ from flask import (
 
 from . import branding, jobs, tasks
 from .config import (
-    ALLOWED_MD_EXTS, ALLOWED_WORD_EXTS, CONVERSION_TIMEOUT, MAX_UPLOAD_MB, PREVIEW_TIMEOUT, OUTPUT_DIR,
+    ALLOWED_MD_EXTS, ALLOWED_WORD_EXTS, CONVERSION_TIMEOUT, MAX_PASTE_BYTES, MAX_UPLOAD_MB,
+    PASTE_DEFAULT_NAME, PREVIEW_TIMEOUT, OUTPUT_DIR,
 )
 from .errors import (
-    AppError, E_INVALID_MODE, E_INVALID_UPLOAD_TYPE, E_NO_FILES, E_PATH_TRAVERSAL,
-    E_TASK_INVALID_STATE, E_TASK_NOT_FOUND, classify_exception, suggestion_for,
+    AppError, E_EMPTY_CONTENT, E_FILE_TOO_LARGE, E_INVALID_MODE, E_INVALID_UPLOAD_TYPE, E_NO_FILES,
+    E_PATH_TRAVERSAL, E_TASK_INVALID_STATE, E_TASK_NOT_FOUND, classify_exception, suggestion_for,
 )
 from .fonts import detect_available_fonts
 from .themes import list_themes
 from .code_themes import list_code_themes
 from .renderer import render_markdown_to_pdf, engine_status
-from .uploads import find_preview_files, save_folder_upload, save_zip_upload
+from .uploads import find_preview_files, safe_rel_path, save_folder_upload, save_zip_upload
 from .utils import is_within
+
+# 上传方式：zip=压缩包 / files=直接选文件（单文件或多选）/ folder=整个文件夹（前端粘贴文本走 /prepare_text）
+UPLOAD_TYPES = ('zip', 'files', 'folder')
 
 log = logging.getLogger(__name__)
 bp = Blueprint('main', __name__)
@@ -83,19 +87,19 @@ def prepare_upload():
 
     if mode not in ('markdown', 'word'):
         return err_response(AppError(E_INVALID_MODE, f'不支持的模式: {mode}', '请选择 Markdown 或 Word'))
-    if upload_type not in ('zip', 'folder'):
+    if upload_type not in UPLOAD_TYPES:
         return err_response(AppError(E_INVALID_UPLOAD_TYPE, f'不支持的上传类型: {upload_type}',
-                                     '请选择 ZIP 或文件夹'))
+                                     '请选择 ZIP、文件或文件夹'))
 
     task_id = tasks.create(mode)
     try:
         src_dir = tasks.source_dir(task_id)
         if not src_dir:
             raise AppError('internal_error', '任务目录创建失败', status=500)
-        if upload_type == 'folder':
+        if upload_type in ('folder', 'files'):
             files = request.files.getlist('files[]')
             if not files:
-                raise AppError(E_NO_FILES, '未选择任何文件', '请先选择要转换的文件夹')
+                raise AppError(E_NO_FILES, '未选择任何文件', '请先选择要转换的文件')
             result = save_folder_upload(files, src_dir, mode)
             if result['kept'] == 0:
                 allowed = ALLOWED_MD_EXTS if mode == 'markdown' else ALLOWED_WORD_EXTS
@@ -124,6 +128,60 @@ def prepare_upload():
                    source_count=len(preview_files))
 
 
+@bp.route('/prepare_text', methods=['POST'])
+def prepare_text():
+    """粘贴 Markdown 文本建任务：落盘为任务源文件后，走与上传完全相同的预览/转换流水线。"""
+    data = request.get_json(silent=True) or {}
+    mode = data.get('mode') or 'markdown'
+    if mode != 'markdown':
+        raise AppError(E_INVALID_MODE, f'粘贴文本不支持模式: {mode}', '请切换到 Markdown 模式后再试')
+
+    content = data.get('content')
+    if not isinstance(content, str) or not content.strip():
+        raise AppError(E_EMPTY_CONTENT, '粘贴内容为空', suggestion_for(E_EMPTY_CONTENT))
+
+    raw_bytes = len(content.encode('utf-8'))
+    if raw_bytes > MAX_PASTE_BYTES:
+        raise AppError(E_FILE_TOO_LARGE,
+                       f'文本超过上限（{raw_bytes // 1024} KB > {MAX_PASTE_BYTES // 1024} KB）',
+                       '请拆分内容，或改为上传 ZIP 压缩包', status=413)
+
+    filename = (data.get('filename') or '').strip() if isinstance(data.get('filename'), str) else ''
+    if filename:
+        rel = safe_rel_path(filename)
+        if not rel:
+            raise AppError(E_PATH_TRAVERSAL, '文件名不合法', '请只填写文件名，不要包含 .. 或绝对路径')
+    else:
+        rel = PASTE_DEFAULT_NAME
+    if not rel.lower().endswith(tuple(ALLOWED_MD_EXTS)):
+        rel += '.md'
+    rel = '/'.join(part[:60] for part in rel.replace('\\', '/').split('/'))
+
+    task_id = tasks.create(mode)
+    try:
+        src_dir = tasks.source_dir(task_id)
+        if not src_dir:
+            raise AppError('internal_error', '任务目录创建失败', status=500)
+        dest = os.path.normpath(os.path.join(src_dir, *rel.split('/')))
+        if not is_within(src_dir, dest):
+            raise AppError(E_PATH_TRAVERSAL, '检测到非法的文件路径', suggestion_for(E_PATH_TRAVERSAL), status=403)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        # 去 NUL 字符，统一换行；文本内容按 UTF-8 落盘
+        with open(dest, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(content.replace('\x00', ''))
+    except AppError:
+        tasks.delete_task(task_id)
+        raise
+    except Exception as e:
+        tasks.delete_task(task_id)
+        raise classify_exception(e) from e
+
+    preview_files = find_preview_files(task_id, mode)
+    tasks.update(task_id, state=tasks.STATE_READY, title=rel)
+    return jsonify(task_id=task_id, preview_files=preview_files,
+                   source_count=len(preview_files), filename=rel)
+
+
 @bp.route('/append_files/<task_id>', methods=['POST'])
 def append_files(task_id: str):
     """向已有任务追加文件（不重置 task_id）。"""
@@ -136,12 +194,12 @@ def append_files(task_id: str):
 
     mode = info.get('mode', 'markdown')
     upload_type = request.form.get('upload_type', 'zip')
-    if upload_type not in ('zip', 'folder'):
-        raise AppError(E_INVALID_UPLOAD_TYPE, '不支持的上传类型', '请选择 ZIP 或文件夹')
+    if upload_type not in UPLOAD_TYPES:
+        raise AppError(E_INVALID_UPLOAD_TYPE, '不支持的上传类型', '请选择 ZIP、文件或文件夹')
 
     added = 0
     try:
-        if upload_type == 'folder':
+        if upload_type in ('folder', 'files'):
             files = request.files.getlist('files[]')
             added = save_folder_upload(files, src_dir, mode)['kept']
         else:
@@ -405,6 +463,7 @@ def api_history():
             'engine': t.get('engine'),
             'recovered': t.get('recovered', False),
             'title': t.get('title') or '',
+            'preview_url': _first_preview_url(t),
         }
         if not item['id']:
             item['id'] = _find_id(t)
@@ -415,6 +474,14 @@ def api_history():
 def _find_id(t: dict) -> str:
     tdir = t.get('task_dir') or ''
     return os.path.basename(tdir) if tdir else ''
+
+
+def _first_preview_url(info: dict):
+    """历史列表的「查看」入口：取第一个成功结果的预览地址（无结果返回 None）。"""
+    for item in info.get('result_files') or []:
+        if item.get('preview_url'):
+            return item['preview_url']
+    return None
 
 
 @bp.route('/api/history/<task_id>', methods=['DELETE'])
